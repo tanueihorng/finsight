@@ -12,6 +12,7 @@ export type Grounding = { checked: number; untraced: string[] };
 const SCALES: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, tn: 1e12, trillion: 1e12 };
 const SCALE_AFTER = /^\s?(k|m|mn|b|bn|t|tn|thousand|million|billion|trillion)\b/i;
 const CURRENCY_BEFORE = /(?:[$€£¥]|[A-Z]{1,3}\$|\b[A-Z]{3}\s?)$/;
+const PERCENT_AFTER = /^\s?(%|percent\b)/i;
 // Dates and times are not data figures; drop them before extracting numbers.
 const DATES = /\b\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+Z?)?\b|\b\d{1,2}:\d{2}(?::\d{2})?\b|\b(?:\d{1,2}\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?(?:\s+\d{1,2})?(?:,?\s+\d{4})?\b/g;
 
@@ -25,18 +26,19 @@ type Claim = { fig: Figure; scale: number; shown: string };
 function claims(answer: string): Claim[] {
   const text = answer.replace(DATES, (m) => ' '.repeat(m.length));
   const out: Claim[] = [];
-  let from = 0;
   for (const fig of figures(text)) {
-    const at = text.indexOf(fig.text, from); from = at + fig.text.length;
-    const before = text.slice(Math.max(0, at - 4), at), after = text.slice(at + fig.text.length, at + fig.text.length + 12);
-    const unit = after.match(SCALE_AFTER)?.[1]?.toLowerCase();
-    const currency = CURRENCY_BEFORE.test(before);
+    // Read context at the figure's own offset. Searching for its text again can
+    // land inside a word that holds the same digits ("S&P500 ... 500%").
+    const end = fig.index + fig.text.length;
+    const before = text.slice(Math.max(0, fig.index - 4), fig.index), after = text.slice(end, end + 12);
+    const scaleMatch = after.match(SCALE_AFTER), unit = scaleMatch?.[1]?.toLowerCase();
+    const currency = before.match(CURRENCY_BEFORE)?.[0] ?? '';
     // Small whole numbers (counts, list numbers, "1M" periods) and years are too ambiguous to check.
     if (!fig.percent && !fig.decimals && !currency && Math.abs(fig.value) < 100) continue;
     if (!fig.percent && !fig.decimals && !currency && !unit && fig.value >= 1900 && fig.value <= 2100) continue;
     if (fig.limit) continue; // a limit or target the user set is a rule, not data
-    const tail = fig.percent ? after.match(/^\s?(%|percent\b)/i)![0] : unit ? after.match(SCALE_AFTER)![0] : '';
-    const shown = ((currency ? before.match(CURRENCY_BEFORE)![0] : '') + fig.text + tail).trim();
+    const tail = fig.percent ? after.match(PERCENT_AFTER)?.[0] ?? '%' : scaleMatch?.[0] ?? '';
+    const shown = (currency + fig.text + tail).trim();
     out.push({ fig, scale: unit ? SCALES[unit]! : 1, shown });
   }
   return out;

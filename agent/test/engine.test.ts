@@ -8,6 +8,7 @@ import { buildRegistry } from '../src/tools/index.ts';
 import { finsightClient } from '../src/tools/finsight.ts';
 import { EventBus } from '../src/chat/bus.ts';
 import { ChatEngine } from '../src/chat/engine.ts';
+import { checkAnswer } from '../src/chat/grounding.ts';
 import { mockBrain } from '../src/brains/mock.ts';
 import type { Script } from '../src/brains/mock.ts';
 import { BrainManifest } from '../src/brains/types.ts';
@@ -74,6 +75,17 @@ test('number check: figures that match no tool result are reported as unverified
   assert.equal(d.checked, 4);
   const notice = store.listMessages(db, t.id).flatMap((m) => m.blocks).find((b) => b.type === 'notice' && b.kind === 'numbers');
   assert.match((notice as { text: string }).text, /2 of 4 figures .* \(12\.5%, S\$31,200\)/);
+});
+
+test('number check reads each figure at its own position, not an earlier word with the same digits', async () => {
+  // "500" inside "S&P500" is not a figure; the check used to find it anyway and crash on "500%".
+  assert.deepEqual(checkAnswer('Compare S&P500 with a return of 500%.', []), { checked: 1, untraced: ['500%'] });
+  assert.deepEqual(checkAnswer('An S&P500 fund costs $500.', []), { checked: 1, untraced: ['$500'] });
+  assert.deepEqual(checkAnswer('An S&P500 fund costs $500.', ['{"price":500}']), { checked: 1, untraced: [] });
+  const { db, engine } = setup(() => [{ type: 'text', text: 'Compare S&P500 with a return of 500%.' }]);
+  const t = store.createThread(db);
+  const r = engine.send({ threadId: t.id, content: 'Compare the index', idempotencyKey: 'idem-numcheck2' });
+  assert.equal(await waitTurn(db, r.turnId), 'succeeded');
 });
 
 test('one running turn per thread; stale version is rejected', async () => {
