@@ -20,11 +20,13 @@ The owner switched Claude accounts. The owner then asked to land the finished fe
     - specs FEAT-018 to FEAT-028
     - a merge of `main` that resolved docs-only conflicts
   - [#5](https://github.com/tanueihorng/finsight/pull/5) (`bc02d4a`): GitHub Actions CI. See [CI](#ci) below.
-- **Deployed:** the personal app runs `81d6247` (`main`, with #7 and #8) on **port 8001**, with the agent on 8100. On 2026-11-18 it was restarted through the owner's launcher, `~/FinSightData/start-finsight-personal.command`.
-  - **Always start or restart through that launcher.** It sets `FINSIGHT_DATA_DIR=~/FinSightData`, port 8001, `AGENT_HOME` and `RECORDS_DIR`, clears the inherited `OPENAI_API_KEY`, and runs `~/.codex/worktrees/portfolio-sandbox/finsight`.
+- **Deployed (2026-11-30):** both local apps run `6f7e464` (`main`, with #13, #16 and #18) from the live checkout **`~/Desktop/investment/finsight-wt/live`**, a git worktree on `main`.
+  - Personal app: **port 8001**, agent on 8100, data in `~/FinSightData`. Launcher: `~/FinSightData/start-finsight-personal.command`.
+  - Demo: port 8003, agent on 8103, data in `~/FinSightDemo`. Launcher: `~/FinSightDemo/start-finsight-demo.command`.
+  - **Always start or restart through those launchers.** The personal one sets `FINSIGHT_DATA_DIR=~/FinSightData`, port 8001, `AGENT_HOME` and `RECORDS_DIR`, and clears the inherited `OPENAI_API_KEY`.
+  - **To deploy:** in the live checkout, `git pull --ff-only`, then `npm ci` (and `npm ci` in `agent/`, `uv sync --project agent/quant`) if dependencies changed, then `npm run check:web`. Stop the old processes on 8001/8100 and 8003/8103 and run the launchers again.
   - Plain `node server.ts` uses the repo's `data/` folder and port 8000. Port 8000 is a different browser origin, so the owner's saved layout and sign-in don't carry over.
-  - The demo (port 8003, `npm run demo`) still runs Nov 14 code.
-- **The owner's local `main` is at `81d6247`, held by the Codex worktree the app runs from.** That worktree has an uncommitted copy of the Keychain change, now committed in [#10](https://github.com/tanueihorng/finsight/pull/10) and backed up at `refs/backup/keychain-wip-2026-11-17`. After #10 merges, discard the uncommitted copy and fast-forward.
+  - The apps used to run from the Codex worktree `~/.codex/worktrees/portfolio-sandbox/finsight`. That worktree was removed on 2026-11-30; don't recreate it. Its uncommitted Keychain copy is backed up at `refs/backup/keychain-wip-pre-deploy-2026-11-30` (#10 is merged on `main`). Old launchers are saved in `~/FinSightData/backups/launcher-move-20261130/`.
 - **Landed and open (2026-11-17):**
   - [#7](https://github.com/tanueihorng/finsight/pull/7) `feat/etf-look-through` (FEAT-018 LOOKTHROUGH-001, ETF look-through issuer exposure): **merged** at `c636b06`, with CI green.
   - [#8](https://github.com/tanueihorng/finsight/pull/8) `feat/process-tools` (FEAT-017 GUARDRAILS-001 plus FEAT-015 PROCESSTOOLS-001): **merged** at `81d6247`, with CI green.
