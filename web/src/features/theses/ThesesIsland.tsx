@@ -130,6 +130,7 @@ export default function ThesesIsland() {
         isOpen && t ? <tr key={r.symbol + ':d'}><td colSpan={6}><Detail r={r} base={base} onEdit={() => setEditing(r.symbol)} /></td></tr> : null,
       ]; })}
     </tbody></table>
+    {(d.notes?.length ?? 0) > 0 && <div className="fxr-note warn" role="status" data-testid="theses-notes">{d.notes.join(' ')}</div>}
     <div className="fxr-note">Your own written cases (policy §6). A missing thesis or an overdue review is a prompt to do the work, not a reason to sell. Weights are of whole-book net worth.</div>
   </>;
 }

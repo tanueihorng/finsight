@@ -15,6 +15,10 @@ The earlier draft with unverified release numbers is preserved in `docs/archive/
 
 ## Unreleased
 
+- Thesis weights while an exchange rate is missing, a follow-up to AUDITFIX-003 (branch `fix/thesis-fx-weights`, PR #18 against `main`; not merged). The Theses panel, Event Radar and the weekly digest computed weights against a net worth that counted unconverted amounts one-for-one. That could raise a false "above max weight" alert or show a breached holding as a small weight. While a held currency has no rate to base, they now show no weights and no max-weight alert, and they name the missing currency, as guardrails do.
+  - `theses.report()` takes the gap and returns `notes`. Event Radar leaves out weights, max-weight and guardrail prompts. The digest states the gap at the top and reports guardrail limits it could not check, instead of "no breaches".
+  - Only currencies still held (positions or non-zero cash) count, for guardrails too. A currency seen only in past sells does not affect net worth.
+  - Verified: 5 unit tests cover a false alert and a hidden breach in Theses, Radar and the digest. An HTTP test covers `/api/theses`, `/api/radar`, `/api/digest` and `/api/guardrails`, and a browser test (`THESESFX.spec.ts`) covers the panel note. 386 app tests, typecheck, web build check, and 309 agent tests with secret scan pass after merging `main` at `ac734f6`. Screenshot tests were not run; the note appears only while a rate is missing.
 - Verification loops and faster CI (VERIFY-001, branch `feat/verification-loops`; not merged). Based on the Claude Code team's and Lauren Tan's writing on agent verification.
   - Ledger property tests (`test/ledger-properties.test.ts`, 0.2 s): random dated buy/sell sequences, number spellings, CSV round trips, failed replace imports and unknown accounts. All six fail on the code before AUDITFIX-002 and pass on 21 seeds now.
   - Kestrel answer number check (FEAT-029, SPEC FR-1.15): figures in a chat answer that match no tool result or data snapshot are shown as unverified. No model call.

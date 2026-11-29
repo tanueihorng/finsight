@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './config.ts';
 import type { GuardrailReport } from '../shared/guardrails.ts';
-import type { ThesisReport } from '../shared/theses.ts';
+import { fxGapNote, type FxGap, type ThesisReport } from '../shared/theses.ts';
 import type { DecisionReport } from '../shared/decisions.ts';
 import type { RadarReport } from '../shared/radar.ts';
 import type { CostReview } from '../shared/costbasis.ts';
@@ -19,6 +19,8 @@ export interface DigestInput {
   decisions: Pick<DecisionReport, 'entries' | 'counts' | 'issues' | 'source'> | null;
   radar: Pick<RadarReport, 'items'> | null;
   costReview: Pick<CostReview, 'counts'> | null;
+  /** Held currencies with no rate to base: no weight-based reading can be trusted. */
+  fx?: FxGap;
 }
 export interface Digest { date: string; markdown: string; sections: string[] }
 
@@ -40,6 +42,8 @@ const signed = (v: number, d = 0) => (v >= 0 ? '+' : '-') + num(Math.abs(v), d);
 export function compose(i: DigestInput): Digest {
   const date = new Date(i.now).toISOString().slice(0, 10);
   const out: string[] = [`# FinSight weekly digest — ${date}`, '', `Generated on request from your local FinSight records. Amounts in ${i.base}. Nothing here is a trade instruction.`, ''];
+  const fxNote = fxGapNote(i.fx, 'holding weights, guardrail readings and max-weight checks are left out');
+  if (fxNote) out.push(`> **${fxNote}**`, '');
   const sections: string[] = [];
   const sec = (title: string, lines: string[]) => { sections.push(title); out.push(`## ${title}`, '', ...lines, ''); };
 
@@ -49,9 +53,13 @@ export function compose(i: DigestInput): Digest {
   if (!i.guardrails) sec('Guardrails', ['- Not available.']);
   else {
     const hot = i.guardrails.checks.filter((c) => c.state === 'breach' || c.state === 'near');
+    const noData = i.guardrails.checks.filter((c) => c.state === 'no-data').length;
     const c = i.guardrails.counts;
-    sec('Guardrails', hot.length ? hot.map((x) => `- **${x.state.toUpperCase()}** ${x.label}${x.worst ? ` (${x.worst.key} ${num(x.worst.pct, 1)}%)` : ''} vs ${x.limit ? `${num(x.limit.pct, 1)}% ${x.limit.status}` : 'no limit'}`)
-      : [c.unset && !c.ok ? '- No limits set yet (all unset).' : `- No breaches or near readings (${c.ok} ok, ${c.unset} unset).`]);
+    const lines = hot.map((x) => `- **${x.state.toUpperCase()}** ${x.label}${x.worst ? ` (${x.worst.key} ${num(x.worst.pct, 1)}%)` : ''} vs ${x.limit ? `${num(x.limit.pct, 1)}% ${x.limit.status}` : 'no limit'}`);
+    // A limit that could not be checked is not a pass: never report all clear over it.
+    if (noData) lines.push(`- ${noData} limit${noData > 1 ? 's' : ''} could not be checked (no data).`);
+    else if (!hot.length) lines.push(c.unset && !c.ok ? '- No limits set yet (all unset).' : `- No breaches or near readings (${c.ok} ok, ${c.unset} unset).`);
+    sec('Guardrails', lines);
   }
 
   if (!i.theses) sec('Theses', ['- Not available.']);
