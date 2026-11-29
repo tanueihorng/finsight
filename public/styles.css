@@ -919,9 +919,10 @@ textarea:focus-visible, [tabindex]:focus-visible, summary:focus-visible {
 .sx-xh-tip b { color: var(--amber); font-weight: 600; margin-right: 4px; }
 .sx-xh-tip em { font-style: normal; } .sx-xh-tip .up { color: var(--up); } .sx-xh-tip .dn { color: var(--down); }
 
-.sx-copy { position: relative; z-index: 1; padding: clamp(22px, 4vw, 48px); max-width: 760px; pointer-events: none; }
+.sx-copy { position: relative; z-index: 1; padding: clamp(22px, 4vw, 48px); max-width: 760px; pointer-events: none; container-type: inline-size; }
 .sx-eyebrow { display: inline-block; font-size: 10px; letter-spacing: 4px; color: var(--amber); border: 1px solid var(--glow); padding: 4px 9px; border-radius: 999px; background: var(--tint); animation: sx-up .7s .1s both; }
-.sx-word { margin: 18px 0 14px; font-family: var(--sx-display); font-weight: 800; font-size: clamp(60px, 10vw, 188px); line-height: .82; letter-spacing: -.055em; display: flex; flex-wrap: wrap; }
+/* FINSIGHT stays on one line: the word is about 4.1em wide, so the size is capped at the column width / 4.3. */
+.sx-word { margin: 18px 0 14px; font-family: var(--sx-display); font-weight: 800; font-size: min(clamp(60px, 10vw, 188px), calc(100cqi / 4.3)); line-height: .82; letter-spacing: -.055em; display: flex; flex-wrap: nowrap; white-space: nowrap; }
 .sx-word span { display: inline-block; animation: sx-word 1s cubic-bezier(.2,.9,.1,1) both; }
 .sx-word .a { color: var(--text); }
 .sx-word .b { color: transparent; -webkit-text-stroke: 1.5px var(--amber);
@@ -977,7 +978,7 @@ textarea:focus-visible, [tabindex]:focus-visible, summary:focus-visible {
   .sx-stage { min-height: 0; display: flex; flex-direction: column; }
   .sx-stage .sx-sky { position: relative; height: 130px; flex: none; }
   .sx-copy { padding: 20px 20px 4px; order: -1; }
-  .sx-word { font-size: clamp(54px, 15vw, 120px); margin: 14px 0 10px; }
+  .sx-word { font-size: min(clamp(54px, 15vw, 120px), calc(100cqi / 4.3)); margin: 14px 0 10px; }
   .sx-tag { margin-bottom: 8px; }
   .sx-boot { display: none; }
   .sx-hello { font-size: 24px; }
