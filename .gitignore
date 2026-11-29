@@ -2,6 +2,17 @@
 data/
 *.csv
 
+# Secrets and credentials — keys belong in the Keychain or ~/FinSightData
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+agent-link.json
+auth.json
+alpaca-paper.json
+
 # Local working files (not part of the published project)
 finsight-handoff.md
 *.zip
