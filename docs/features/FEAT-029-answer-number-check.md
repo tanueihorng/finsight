@@ -1,6 +1,6 @@
 # FEAT-029 · Kestrel answer number check
 
-Selected 2026-11-19 SGT by the owner as part of the verification work (`VERIFY-001`). Implements the existing
+Selected 2026-11-19 SGT by the owner as part of the verification work (`VERIFY-001`). Merged into `main` in PR #16 (`ac734f6`, 2026-11-30). Implements the existing
 rule SPEC FR-1.4 for ordinary chat as SPEC FR-1.15; the Council already checks its findings (`council-metrics.ts`).
 
 ## Problem

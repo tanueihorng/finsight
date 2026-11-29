@@ -22,7 +22,7 @@ See the portfolio's combined exposure to an issuer across direct positions and f
 
 ## First slice — 2026-11-11 SGT (`LOOKTHROUGH-001`, branch `feat/etf-look-through`)
 
-Selected by the user. Implemented and committed (`31e10ad`, rebased onto `main` on 2026-11-17); not merged or deployed:
+Selected by the user. Merged into `main` in PR #7 (`c636b06`, 2026-11-17):
 
 - `shared/lookthrough.ts`: the calculation (issuer aggregation, share-class merge, one-level expansion, residuals, staleness at 45 days, rounding within 100.5% scaled to 100%) and `shockImpact`.
 - `lib/holdings.ts` and `GET /api/exposure`: reads `<data dir>/etf-holdings/*.json` without writing; scoped to the request's account and book.

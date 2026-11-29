@@ -1,6 +1,6 @@
 # FEAT-017: Process panels (guardrails, theses, decisions)
 
-Status: in progress on branch `feat/policy-guardrails` (worktree `finsight-wt/guardrails`), not merged · 2026-11-07
+Status: merged into `main` in PR #8 (`81d6247`, 2026-11-17) with FEAT-015; the separate `feat/policy-guardrails` branch is superseded
 Execution task: `GUARDRAILS-001` (selected by the user 2026-11-07, items 1–3 of a ten-item build list).
 
 ## Intent

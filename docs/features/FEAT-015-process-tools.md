@@ -1,6 +1,6 @@
 # FEAT-015: Process tools (after-cost returns, valuation column, cost-basis review, event radar, weekly digest, backtester and paper promotion)
 
-Status: implemented on branch `feat/process-tools` (worktree `finsight-wt/process-tools`, stacked on `feat/policy-guardrails` / FEAT-017), not merged, pushed or deployed · 2026-11-07
+Status: merged into `main` in PR #8 (`81d6247`, 2026-11-17), together with FEAT-017
 Execution task: `PROCESSTOOLS-001` (selected by the user 2026-11-07, items 4–10 of a ten-item build list).
 
 ## Intent

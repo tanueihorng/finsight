@@ -2,7 +2,7 @@
 
 One file that explains the whole system to a person or a coding agent starting cold.
 
-- **Snapshot:** commit `e17a083` on branch `feat/kestrel-research-tools`, written 2026-11-10.
+- **Snapshot:** written 2026-11-10 at commit `e17a083`. Descriptions of how the system works still hold; for which features are merged, see [BACKLOG.md](BACKLOG.md) and `CHANGELOG.md`.
 - **Scope:** the FinSight terminal (server, data, frontend), the Kestrel agent in `agent/`, how they connect, how they are tested, and what is planned.
 - **Source of truth:** the code. Where this file and the code disagree, the code wins. Section 30 lists places where the older docs have already drifted.
 - **Personal data:** none. Holdings, keys, PINs, tokens, `INVESTMENT_POLICY.md` and `INVESTOR_PROFILE.md` live only in `~/FinSightData/` and must never enter this repository.
@@ -995,14 +995,14 @@ Trust the code over these.
 | FEAT-007 | Account transfers | Merged, `d9ee5c8` |
 | FEAT-008 | IBKR trade import | Merged, `d9ee5c8` |
 | FEAT-009 | Council full-page UI | Merged in PR #1 |
-| FEAT-010 | Market Discover | Merged locally |
+| FEAT-010 | Market Discover | Merged, `cefd2ff` |
 | FEAT-011 | Agent data sources | Deferred |
-| FEAT-012 | Paper trading | Merged locally; live run verified 2026-11-03 |
+| FEAT-012 | Paper trading | Merged, `aa373b7`; live run verified 2026-11-03 |
 | FEAT-013 | Agentic trading | Planned, not selected: paper-trade-cycle, TradeProposal, bracket orders, L2 triggers, scorecard |
-| KESTRELTOOLS-001 | Research tools | Committed `67ee925` |
+| KESTRELTOOLS-001 | Research tools | Merged in PR #4 (`21cac17`) |
 | IDEA-001 to 004 | Ideas | Backlog only |
 
-**Git state.** `e17a083` is pushed to `origin/feat/kestrel-research-tools`. No pull request exists for that branch yet.
+**Git state.** That branch merged into `main` in PR #4 on 2026-11-17.
 
 ---
 
