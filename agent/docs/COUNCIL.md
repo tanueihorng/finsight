@@ -69,7 +69,7 @@ Persisted notices/events reconstruct child status by stable ID. On reload with
 no active parent, formerly running children are labelled interrupted/stopped.
 Automatic restart and duplicate paid-call replay are unsupported.
 
-## Local observability work in progress — 2026-10-29
+## Observability work — 2026-10-29
 
 Source changes record council model requests, responses, cost, rejection and
 stage outcomes with run, role, phase, stage and call identifiers. Research
@@ -190,7 +190,7 @@ historical conversations remain readable.
 
 ### Activation verified
 
-Merged locally into main at d06cabf. Personal FinSight on localhost:8001 and
+Merged into `main` at `d06cabf`. Personal FinSight on localhost:8001 and
 Kestrel on loopback8100 started from the canonical checkout with council=true.
 Health passed; the agent advertises council enabled and DeepSeek Flash available.
 All30 served manifest assets match the canonical build; canonical and feature

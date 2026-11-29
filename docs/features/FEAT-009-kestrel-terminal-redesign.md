@@ -1,7 +1,7 @@
 # FEAT-009: Kestrel terminal redesign — panel states, start screen, conversation, council views
 
 - **ID:** FEAT-009
-- **Status:** Proposed. Design approved by the owner on 2026-10-29; not yet selected for execution.
+- **Status:** Merged into `main` in PR #1 (`f215b4c`, 2026-10-29). Design approved by the owner on 2026-10-29.
 - **Suggested execution task:** `KESTRELUX-001` (split into the phases in §8 if useful)
 - **Priority:** High
 - **Category:** UX / Agent panel / Council

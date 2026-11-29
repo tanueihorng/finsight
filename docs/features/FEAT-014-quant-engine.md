@@ -2,7 +2,7 @@
 
 - **ID:** FEAT-014
 - **Execution task:** `QUANT-001`
-- **Status:** Milestones 1 to 4 implemented, not merged · selected by the user 2026-11-10, Quant Lab 2026-11-11
+- **Status:** Milestones 1 to 4 merged into `main` in PR #3 (`117e89c`, 2026-11-11) · selected by the user 2026-11-10, Quant Lab 2026-11-11
 - **Agent spec:** FR-4.16 to FR-4.21
 
 ## Intent

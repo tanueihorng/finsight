@@ -8,7 +8,7 @@
 ## Merged implementation — 2026-10-27
 
 Completed and verified on **2026-10-27 SGT** in `feature/open-features`.
-Merged into main in `d9ee5c8` after local source review and full integration verification. Deployment/restart remains pending.
+Merged into `main` in `d9ee5c8` after local source review and full integration verification.
 Verification: **213 unit, 111 agent and 253 browser tests passed**; one existing live-fixture test skipped.
 Evidence in the investment workspace: `harness/runs/20261026T171956Z-IBKRTRADES-001-3d89b74e/REPORT.md`.
 Chat deletion spacing follow-up: `harness/runs/20261026T172308Z-CHATDELETE-001-06bb7ec1/SPACING-FIX.md`.
@@ -23,32 +23,42 @@ Chat deletion spacing follow-up: `harness/runs/20261026T172308Z-CHATDELETE-001-0
 
 The Kestrel panel redesign and search-provider picker (`KESTRELUI-001` / `SEARCHUI-001`) were reconciled and verified on 2026-10-28. The existing design was already integrated; this revision includes a docked-rail correction. The full browser rerun passed 259 tests with one skipped. See `harness/runs/20261028T033406Z-KESTRELUI-001-b6b7fc11/RUN.md` in the investment workspace.
 
-## Selected work in progress
+## Delivered on `main`
 
-| Feature | Execution | Status |
+| Feature | Execution | Merged |
 |---|---|---|
-| [FEAT-029](features/FEAT-029-answer-number-check.md) Kestrel answer number check (SPEC FR-1.4) and verification loops: ledger property tests, `verify:diff`, `/verify` skill, REVIEW.md, faster CI | `VERIFY-001` | User selected 2026-11-19. Committed on `feat/verification-loops`; PR open, not merged |
-| [FEAT-018](features/FEAT-018-etf-look-through.md) ETF look-through, overlapping issuer exposure and single-issuer stress | `LOOKTHROUGH-001` | User selected 2026-11-11. First slice committed on `feat/etf-look-through` and rebased onto `main` 2026-11-17; PR open, not merged or deployed: local dated snapshot import, `/api/exposure`, Analytics LOOK-THROUGH panel (stacked source bars, user-chosen layout B) and what-if on reconciled totals; synthetic fixtures only, no provider. Live issuer data and the Kestrel tool remain open. |
-| In-chat stock price charts, source-bound to historical close prices | `CHATCHART-001` | Verified; included in the merge containing CHARTSHIP-001; deployment and live-provider chart qualification pending |
-| Smarter visual selection, richer charts, exposure views and safe navigation/alert drafts | `UIUPGRADE-001` | Integrated on main at `dc8a7c9`; demo activated; broader model qualification remains pending |
-| Demo defaults to supported Intelligent UI views | `DEMOPARITY-001` | Integrated on main at `dc8a7c9`; explicit settings and model gates remain effective |
-| Council research reliability and source grounding ([FEAT-002](features/FEAT-002-investment-council-lenses.md)) | `COUNCILQUALITY-001` | TSM ADR fixes and figure-check limit exemption merged locally into `main` at `11f7f04` (2026-11-02). 2026-11-03: frozen TSM replay, spot-FX EPS/revenue conversion and nine more filing-sourced ADR ratios merged locally. Still open: live web-search use and the equal-source Balanced comparison. Earlier on feature/council-quality: subject routing, evidence planning, denominator checks, traces and honest partial status implemented; TSM ADR audit fixes (Council web search, 6-K/20-F retrieval, ADR-ratio valuation, stage causes, full-page scroll) on `fix/council-tsm-audit`, not merged; primary fund evidence, qualitative verification and equal-source evaluation remain pending |
+| [FEAT-029](features/FEAT-029-answer-number-check.md) Kestrel answer number check and verification loops (ledger property tests, `verify:diff`, `/verify` skill, REVIEW.md, faster CI) | `VERIFY-001` | PR #16 (`ac734f6`), 2026-11-30 |
+| Reporting integrity: FX gaps, malformed holdings, ticker merging, real dates, radar breaches; thesis weights while an FX rate is missing | `AUDITFIX-003` | PR #13 (`8d2d286`) and PR #18 (`6f7e464`), 2026-11-30 |
+| Ledger and import integrity | `AUDITFIX-002` | PR #12 (`9c6ae91`), 2026-11-18 |
+| [FEAT-018](features/FEAT-018-etf-look-through.md) ETF look-through, overlapping issuer exposure and single-issuer stress, first slice (synthetic fixtures, no provider) | `LOOKTHROUGH-001` | PR #7 (`c636b06`), 2026-11-17 |
+| [FEAT-015](features/FEAT-015-process-tools.md) Process tools: returns after costs, valuation column, cost-basis review, event radar, weekly digest (on demand), backtester with paper promotion | `PROCESSTOOLS-001` | PR #8 (`81d6247`), 2026-11-17 |
+| [FEAT-017](features/FEAT-017-process-panels.md) Process panels: policy guardrails, thesis tracker, decision log view | `GUARDRAILS-001` | PR #8 (`81d6247`), 2026-11-17 |
+| Kestrel research tools: SEC Form 4, FINRA short interest, technical indicators, DCF / reverse DCF, peer comparison; Council evidence items (key-less part of [FEAT-011](features/FEAT-011-agent-data-sources.md)) | `KESTRELTOOLS-001` | PR #4 (`21cac17`), 2026-11-17 |
+| [FEAT-020](features/FEAT-020-portfolio-sandbox.md) Portfolio Sandbox | `SANDBOX-001` | `3ae8879`, 2026-11-11 |
+| [FEAT-014](features/FEAT-014-quant-engine.md) Quant Engine milestones 1 to 4 (engine, saved runs, robustness checks, Quant Lab) | `QUANT-001` | PR #3 (`117e89c`), 2026-11-11 |
+| [FEAT-012](features/FEAT-012-paper-trading.md) Paper trading: REAL/PAPER books, Alpaca paper orders, trade desk, Kestrel paper orders | `PAPER-001` | `aa373b7`; desk and security fixes `bc26969`, 2026-11-01 |
+| [FEAT-010](features/FEAT-010-market-discover.md) Market Discover: movers and earnings, US market movers, US IPO calendar | `DISCOVER-001` | `cefd2ff`, 2026-10-31 |
+| [FEAT-009](features/FEAT-009-kestrel-terminal-redesign.md) Kestrel terminal redesign | `KESTRELUX-001` | PR #1 (`f215b4c`), 2026-10-29 |
+| In-chat stock price charts, source-bound to historical closes | `CHATCHART-001` | On `main` |
+| Smarter visual selection, richer charts, exposure views, safe navigation/alert drafts; demo defaults to supported views | `UIUPGRADE-001`, `DEMOPARITY-001` | `dc8a7c9` |
 
-| Kestrel research tools: SEC Form 4 insider trades, FINRA short interest, technical indicators, DCF / reverse DCF, peer comparison; Council evidence items (key-less part of [FEAT-011](features/FEAT-011-agent-data-sources.md)) | `KESTRELTOOLS-001` | On branch `feat/kestrel-research-tools`, uncommitted; self-review fixes and independent review (approve; docs conditions met, nits fixed) 2026-11-08; agent 249/249, isolated live chat + two Councils US$0.214; spec FR-3.13/FR-3.14 |
-| [FEAT-014](features/FEAT-014-quant-engine.md) Quant Engine: Python portfolio replay and metrics, `backtest_portfolio` tool, total-return history | `QUANT-001` | Milestones 1 to 4 (engine, saved runs, robustness checks, Quant Lab) merged into `main` on GitHub in PR #3 on 2026-11-11, after three independent reviews; not deployed to the personal app. Later milestones in the spec are not selected |
-| [FEAT-015](features/FEAT-015-process-tools.md) Process tools: returns after costs, valuation column, cost-basis review, event radar, weekly digest (on demand), backtester with paper promotion; clean-up audit | `PROCESSTOOLS-001` | Implemented on `feat/process-tools` (includes FEAT-017), rebased onto `main` 2026-11-17; PR open, not merged or deployed; unit-tested and browser-checked on fictional data; Kestrel integration deferred |
-| [FEAT-017](features/FEAT-017-process-panels.md) Process panels: policy guardrails, thesis tracker, decision log view | `GUARDRAILS-001` | Implemented; shipped in the `feat/process-tools` PR (the separate `feat/policy-guardrails` branch is superseded), not merged or deployed; all three panels unit-tested and browser-checked on fictional data |
-| [FEAT-012](features/FEAT-012-paper-trading.md) Paper trading mode: REAL/PAPER books, Alpaca paper orders, trade desk with chart, Kestrel paper orders with ask/auto approval and optional limits | `PAPER-001` | On branch `feat/paper-trading`, not merged; verified offline against a fake broker and live on 2026-11-03 with the user's Alpaca paper keys (Kestrel ticket, user approval, real fill) |
-| [FEAT-010](features/FEAT-010-market-discover.md) Market Discover: movers and earnings among holdings + watchlist, US market movers (Yahoo screens), US IPO calendar (Nasdaq) | `DISCOVER-001` | Merged locally into `main` at `cefd2ff` (commits `5727d97`, `67cf0b0`); not pushed or deployed; live run 2026-10-31 recorded in the spec; defaults await owner review; SG/HK and licensed providers deferred |
-| [FEAT-009](features/FEAT-009-kestrel-terminal-redesign.md) Kestrel terminal redesign: panel states, light mode, start screen, conversation, council Cards / Chain of thought | `KESTRELUX-001` | Merged on GitHub in PR #1; local integration into the council-quality checkout in progress |
+## Open work
+
+| Feature | Execution | What is still open |
+|---|---|---|
+| Council research reliability and source grounding ([FEAT-002](features/FEAT-002-investment-council-lenses.md)) | `COUNCILQUALITY-001` | Fixes so far are on `main` (`11f7f04`, 2026-11-02, plus the 2026-11-03 follow-ups). Open: live web-search use, the equal-source Balanced comparison, primary fund evidence, qualitative verification and the AMD turn-budget issue |
+| [FEAT-018](features/FEAT-018-etf-look-through.md) ETF look-through, later slices | `LOOKTHROUGH-001` | Live issuer data and the Kestrel tool |
+| [FEAT-014](features/FEAT-014-quant-engine.md) Quant Engine, later milestones | `QUANT-001` | Not selected; correctness of the existing tools comes first |
+| [FEAT-015](features/FEAT-015-process-tools.md) Process tools | `PROCESSTOOLS-001` | Kestrel integration deferred |
+| `CHATCHART-001`, `UIUPGRADE-001` | — | Live-provider chart qualification and broader model qualification |
 
 ## Council delivered — 2026-10-29
 
-[FEAT-002](features/FEAT-002-investment-council-lenses.md) / `MULTIAGENT-001`: merged locally in `d06cabf` and activated in personal FinSight. The actual agent advertises council enabled, DeepSeek Flash is available, and all30 manifest assets match the rebuilt checkout. Current verification:262 browser checks and3 real-backend council checks passed; one existing live-fixture check skipped. Also216 unit,130 agent plus secret scan, typechecks and build consistency passed. Generic installations remain default off. Council uses DeepSeek Flash with thinking off; no investment-performance advantage is established. No remote push in this release.
+[FEAT-002](features/FEAT-002-investment-council-lenses.md) / `MULTIAGENT-001`: merged into `main` in `d06cabf`. Generic installations remain default off. Council uses DeepSeek Flash with thinking off; no investment-performance advantage is established. Verification at merge: 262 browser checks and 3 real-backend council checks passed, one existing live-fixture check skipped; 216 unit, 130 agent plus secret scan, typechecks and build consistency passed.
 
 ## Context routing enhancement — 2026-10-29
 
-`CONTEXT-001` / [FEAT-002](features/FEAT-002-investment-council-lenses.md): implemented locally in `4e1aa3b`; isolated PR1 preview uses its backend fix. Explicit question subjects drive verified instrument/quote retrieval before specialists. Chart context stays optional, references and comparisons are supported, and ambiguity/outages cannot silently substitute another company. Verified145 agent + secret scan,216 app unit tests, typechecks and4 real-backend browser tests. PR1 remains unmerged; broader `COUNCILQUALITY-001` stays open.
+`CONTEXT-001` / [FEAT-002](features/FEAT-002-investment-council-lenses.md): on `main` (`4e1aa3b`). Explicit question subjects drive verified instrument/quote retrieval before specialists. Chart context stays optional, references and comparisons are supported, and ambiguity/outages cannot silently substitute another company. Verified with 145 agent + secret scan, 216 app unit tests, typechecks and 4 real-backend browser tests. Broader `COUNCILQUALITY-001` stays open.
 
 ## Deferred proposals
 
@@ -85,12 +95,12 @@ Exploratory concepts under review; requires an RFC/spec before moving to the Bac
 
 ---
 
-## Integrated milestones (deployment tracked separately)
+## Integrated milestones
 
 | ID | Feature | Completion Date | Evidence / Release |
 | :--- | :--- | :--- | :--- |
 | **AUDITFIX-001** | Research validation, SEC pacing and [paper approval recovery](features/FEAT-012-paper-trading.md) | 2026-11-12 | Integrated from `5bd0629`. Verified with app and agent tests, Chromium and a fake broker. |
-| **SANDBOX-001** | [Portfolio Sandbox (FEAT-020)](features/FEAT-020-portfolio-sandbox.md) | 2026-11-11 | Merged into local `main` at `3ae8879` with verified preview and override validation (`449d717`, `55bb9b4`). Deployment pending. |
+| **SANDBOX-001** | [Portfolio Sandbox (FEAT-020)](features/FEAT-020-portfolio-sandbox.md) | 2026-11-11 | Merged into `main` at `3ae8879` with verified preview and override validation (`449d717`, `55bb9b4`). |
 | **CORE-001** | Kestrel Research Agent Core | 2026-10-24 | Initial release with DeepSeek, Haiku, Claude Code brains, 35 tools. |
 | **IUI-001** | Intelligent UI Views | 2026-10-26 | Interactive cards and data tables via `render_ui`. |
 | **START-001**| Kestrel Briefing Start Screen | 2026-10-26 | Intraday charts, mover tiles, and dynamic jump list. |

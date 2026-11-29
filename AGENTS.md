@@ -3,6 +3,8 @@
 > Instructions for coding agents (Claude Code, Codex, Antigravity, Cursor) working inside `finsight/`.
 
 > **Picking up from another session or account?** Read [docs/HANDOFF.md](docs/HANDOFF.md) first. It holds the working rules, decisions to respect, and how CI and branch protection work. Current state is in `git log`, `gh pr list` and `CHANGELOG.md`.
+>
+> **Shared agent memory:** on the owner's Mac, read `~/FinSightData/memory/README.md` too. It holds the owner's decisions and preferences for every agent (Claude, Codex, others) and stays out of this public repo. Edit or replace a note when a fact changes; never append.
 
 ---
 
