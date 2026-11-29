@@ -2,7 +2,7 @@
 
 > Instructions for coding agents (Claude Code, Codex, Antigravity, Cursor) working inside `finsight/`.
 
-> **Picking up from another session or account?** Read [docs/HANDOFF.md](docs/HANDOFF.md) first. It holds the current state, the first checks to run, and how CI and branch protection work.
+> **Picking up from another session or account?** Read [docs/HANDOFF.md](docs/HANDOFF.md) first. It holds the working rules, decisions to respect, and how CI and branch protection work. Current state is in `git log`, `gh pr list` and `CHANGELOG.md`.
 
 ---
 
