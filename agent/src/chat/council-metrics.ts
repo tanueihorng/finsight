@@ -59,11 +59,12 @@ export function evidenceFacts(content: string): Facts {
 }
 
 const NUMBER = /(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.])-?\d+(?:\.\d+)?/g;
-type Figure = { value: number; percent: boolean; decimals: number; text: string; limit: boolean };
+// `index` is where the figure starts in the text it was read from.
+export type Figure = { value: number; percent: boolean; decimals: number; text: string; index: number; limit: boolean };
 // A limit, cap or threshold named next to a percentage ("the 15% cap", "limit
 // of 15%") makes it a rule, not a holding's weight, even when the values match.
 const LIMIT_WORDS = /\b(?:limits?|caps?|ceilings?|thresholds?|max(?:imum)?|targets?|bands?|guidelines?|triggers?|proposed)\b/i;
-function figures(text: string): Figure[] {
+export function figures(text: string): Figure[] {
   const out: Figure[] = [], ms = [...text.matchAll(NUMBER)];
   ms.forEach((m, k) => {
     const raw = m[0], value = Number(raw.replace(/,/g, '')), end = m.index! + raw.length;
@@ -72,7 +73,7 @@ function figures(text: string): Figure[] {
     // after a comma or beside another figure does not relabel this one.
     const before = text.slice(k ? ms[k - 1]!.index! + ms[k - 1]![0].length : 0, m.index!).split(/[,;:()]/).at(-1)!.slice(-25);
     const after = text.slice(end, ms[k + 1]?.index ?? text.length).split(/[,;:()]/)[0]!.slice(0, 25);
-    out.push({ value, percent, decimals: raw.split('.')[1]?.length ?? 0, text: raw, limit: percent && LIMIT_WORDS.test(before + ' ' + after) });
+    out.push({ value, percent, decimals: raw.split('.')[1]?.length ?? 0, text: raw, index: m.index!, limit: percent && LIMIT_WORDS.test(before + ' ' + after) });
   });
   return out;
 }
@@ -80,7 +81,7 @@ function figures(text: string): Figure[] {
 // percentage glued to the word before it still counts in evidence prose.
 const proseNumbers = (text: string) => [...figures(text).map((f) => f.value), ...[...text.matchAll(/(?<=[A-Za-z])\d+(?:\.\d+)?(?=\s?%)/g)].map((m) => Number(m[0]))];
 // A rounded figure matches the evidence it was rounded from.
-const near = (f: Figure, v: number) => Math.abs(f.value - v) <= 0.5 * 10 ** -f.decimals + 1e-9;
+export const near = (f: Figure, v: number) => Math.abs(f.value - v) <= 0.5 * 10 ** -f.decimals + 1e-9;
 
 const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Whole words only: "Cash" must not match inside "securities-plus-cash".
