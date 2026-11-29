@@ -6,9 +6,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './config.ts';
-import { ROLES, TRIGGER_KINDS, VERDICTS } from '../shared/theses.ts';
-import type { Role, Thesis, ThesisCheck, ThesisReport, ThesisRow, Trigger, TriggerKind, Verdict } from '../shared/theses.ts';
-export type { Thesis, ThesisReport, ThesisRow };
+import { ROLES, TRIGGER_KINDS, VERDICTS, fxGapNote } from '../shared/theses.ts';
+import type { FxGap, Role, Thesis, ThesisCheck, ThesisReport, ThesisRow, Trigger, TriggerKind, Verdict } from '../shared/theses.ts';
+export type { FxGap, Thesis, ThesisReport, ThesisRow };
 
 const FILE = () => path.join(DATA_DIR, 'theses.json');
 const SYMBOL_RE = /^[A-Z0-9.^=\-_:]{1,24}$/;
@@ -116,9 +116,13 @@ export function addCheck(symbol: unknown, x: unknown, now = Date.now()): Thesis 
 }
 
 export interface Holding { symbol: string; weight: number; last: number; currency: string }
-/** Pure: join theses with current holdings. Held symbols without a thesis are listed; theses on sold symbols stay. */
-export function report(holdings: Holding[], theses: Thesis[], now = Date.now()): ThesisReport {
+/**
+ * Pure: join theses with current holdings. Held symbols without a thesis are listed; theses on sold symbols stay.
+ * While `fx` lists a held currency with no rate to base, net worth is wrong, so no weight or max-weight check is reported.
+ */
+export function report(holdings: Holding[], theses: Thesis[], now = Date.now(), fx?: FxGap): ThesisReport {
   const today = isoDay(now);
+  const fxNote = fxGapNote(fx, 'weights and max-weight checks are not shown');
   const held = new Map<string, Holding>();
   for (const h of holdings) {
     const k = h.symbol.toUpperCase(), cur = held.get(k);
@@ -134,7 +138,7 @@ export function report(holdings: Holding[], theses: Thesis[], now = Date.now()):
     if (h && v && (v.low !== undefined || v.high !== undefined) && (!v.currency || v.currency === h.currency)) {
       vsValuation = v.low !== undefined && h.last < v.low ? 'below' : v.high !== undefined && h.last > v.high ? 'above' : 'within';
     }
-    const weightPct = h ? Math.round(h.weight * 100) / 100 : null;
+    const weightPct = h && !fxNote ? Math.round(h.weight * 100) / 100 : null;
     return { symbol: s, held: !!h, weightPct, last: h?.last ?? null, currency: h?.currency ?? null, thesis: t, dueInDays, vsValuation,
       overMaxWeight: !!(t?.maxWeightPct && weightPct != null && weightPct > t.maxWeightPct) };
   });
@@ -147,5 +151,5 @@ export function report(holdings: Holding[], theses: Thesis[], now = Date.now()):
     overdue: rows.filter((r) => r.dueInDays != null && r.dueInDays < 0).length,
     broken: rows.filter((r) => r.thesis?.checks[0]?.verdict === 'broken').length,
   };
-  return { asOf: now, today, rows, counts };
+  return { asOf: now, today, rows, counts, notes: fxNote ? [fxNote] : [] };
 }

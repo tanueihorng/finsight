@@ -21,12 +21,27 @@ export interface Thesis {
   createdAt: number; updatedAt: number;
 }
 export interface ThesisRow {
-  symbol: string; held: boolean; weightPct: number | null; last: number | null; currency: string | null;
+  symbol: string; held: boolean;
+  /** Whole-book weight; null when not held, or while an exchange rate is missing. */
+  weightPct: number | null;
+  last: number | null; currency: string | null;
   thesis: Thesis | null;
   /** Days until next review; negative = overdue. Null without a thesis. */
   dueInDays: number | null;
   /** Price against the written valuation range, when both exist and currencies match. */
   vsValuation: 'below' | 'within' | 'above' | null;
+  /** Above the thesis's max weight. Always false while weights are unavailable. */
   overMaxWeight: boolean;
 }
-export interface ThesisReport { asOf: number; today: string; rows: ThesisRow[]; counts: { held: number; withThesis: number; overdue: number; broken: number } }
+/** Currencies held with no exchange rate to base. Their amounts were counted one-for-one, so no weight is right. */
+export interface FxGap { base: string; missing: string[] }
+/** Note for figures left out while an exchange rate is missing, or null when every rate is there. */
+export function fxGapNote(fx: FxGap | undefined, what: string): string | null {
+  const missing = [...new Set(fx?.missing ?? [])];
+  return missing.length ? `No exchange rate for ${missing.join(', ')} to ${fx!.base}, so ${what} until it is available.` : null;
+}
+export interface ThesisReport {
+  asOf: number; today: string; rows: ThesisRow[]; counts: { held: number; withThesis: number; overdue: number; broken: number };
+  /** Why some figures are left out, e.g. weights while an exchange rate is missing. */
+  notes: string[];
+}

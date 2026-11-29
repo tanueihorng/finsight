@@ -36,6 +36,7 @@ import { dividendsReport, upcomingEvents, setWithholding } from './lib/dividends
 import { discover } from './lib/discover.ts';
 import * as guardrails from './lib/guardrails.ts';
 import * as theses from './lib/theses.ts';
+import type { FxGap } from './shared/theses.ts';
 import { report as decisionsReport } from './lib/decisions.ts';
 import { costsReport } from './lib/costs.ts';
 import * as costbasis from './lib/costbasis.ts';
@@ -150,11 +151,17 @@ type BookView = Awaited<ReturnType<typeof portfolioWithQuotes>>;
 function bookWeights(all: BookView) {
   return all.positions.map((x) => ({ symbol: x.symbol, weight: all.summary.netWorth > 0 ? (x.marketValue / all.summary.netWorth) * 100 : 0, last: x.last, currency: x.currency }));
 }
+// Held currencies with no rate to base. Their amounts were counted one-for-one,
+// so net worth and every weight are wrong; a currency seen only in past sells is not.
+function fxGap(all: BookView): FxGap {
+  const held = new Set([...all.positions.map((x) => x.currency), ...all.cash.filter((c) => c.amount !== 0).map((c) => c.ccy)].map((c) => c.toUpperCase()));
+  return { base: all.base, missing: all.fxMissing.filter((c) => held.has(c.toUpperCase())) };
+}
 async function guardrailReport(base: string) {
   const all = await portfolioWithQuotes(base, 'ALL');
   const accounts = [];
   for (const a of listAccounts().accounts) accounts.push({ id: a.id, name: a.name, netWorth: (await portfolioWithQuotes(base, a.id)).summary.netWorth });
-  return guardrails.evaluate({ base: all.base, positions: all.positions, cash: all.cash, accounts, fxMissing: all.fxMissing }, guardrails.loadLimits());
+  return guardrails.evaluate({ base: all.base, positions: all.positions, cash: all.cash, accounts, fxMissing: fxGap(all).missing }, guardrails.loadLimits());
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -497,7 +504,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           else return sendJson(res, 404, { error: 'Unknown endpoint' });
         } catch (e) { return sendJson(res, 400, { error: (e as Error).message }); }
       } else if (p !== '/api/theses') return sendJson(res, 404, { error: 'Unknown endpoint' });
-      return sendJson(res, 200, theses.report(bookWeights(await portfolioWithQuotes(base, 'ALL')), theses.list()));
+      const all = await portfolioWithQuotes(base, 'ALL');
+      return sendJson(res, 200, theses.report(bookWeights(all), theses.list(), Date.now(), fxGap(all)));
     }
     if (p === '/api/costs') return sendJson(res, 200, await costsReport(base, acct, u.searchParams.get('range') || 'max')); // FEAT-015 §1
     if (p === '/api/costbasis' || p.startsWith('/api/costbasis/')) {
@@ -517,24 +525,24 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (p === '/api/radar') {
       // FEAT-015 §4: upcoming events joined with the owner's own records (prompts, never trades).
       const all = await portfolioWithQuotes(base, 'ALL');
-      const w = bookWeights(all);
+      const w = bookWeights(all), fx = fxGap(all);
       const days = Math.min(90, Math.max(7, Number(u.searchParams.get('days')) || 30));
       return sendJson(res, 200, await radarReport({ weights: Object.fromEntries(w.map((x) => [x.symbol.toUpperCase(), x.weight])),
-        theses: theses.report(w, theses.list()).rows, guardrails: (await guardrailReport(base)).checks }, days));
+        theses: theses.report(w, theses.list(), Date.now(), fx).rows, guardrails: (await guardrailReport(base)).checks, fx }, days));
     }
     if (p === '/api/digest' || p === '/api/digest/save') {
       // FEAT-015 §5: generated on request only; saving writes DATA_DIR/digests. No schedule, no delivery.
       if (p === '/api/digest/save' && req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' });
       const all = await portfolioWithQuotes(base, 'ALL');
-      const w = bookWeights(all);
+      const w = bookWeights(all), fx = fxGap(all);
       const safe = <T,>(f: () => Promise<T> | T): Promise<T | null> => Promise.resolve().then(f).catch(() => null);
       const [perf, gr, cr] = await Promise.all([safe(() => portfolioPerformance('1mo', base, 'ALL', 'none')), safe(() => guardrailReport(base)),
         safe(() => costbasis.costReview({ unquoted: new Set(all.positions.filter((x) => !x.quoted).map((x) => x.symbol.toUpperCase())) }))]);
-      const th = await safe(() => theses.report(w, theses.list()));
-      const rd = await safe(() => radarReport({ weights: Object.fromEntries(w.map((x) => [x.symbol.toUpperCase(), x.weight])), theses: th?.rows ?? [], guardrails: gr?.checks ?? [] }, 14));
+      const th = await safe(() => theses.report(w, theses.list(), Date.now(), fx));
+      const rd = await safe(() => radarReport({ weights: Object.fromEntries(w.map((x) => [x.symbol.toUpperCase(), x.weight])), theses: th?.rows ?? [], guardrails: gr?.checks ?? [], fx }, 14));
       const now = Date.now();
       const d = digest.compose({ now, base: all.base, week: perf ? digest.weekFrom((perf as { points: { t: number; value: number; invested: number }[] }).points, now) : null,
-        guardrails: gr, theses: th, decisions: await safe(() => decisionsReport()), radar: rd, costReview: cr });
+        guardrails: gr, theses: th, decisions: await safe(() => decisionsReport()), radar: rd, costReview: cr, fx });
       return sendJson(res, 200, { ...d, savedAs: p === '/api/digest/save' ? digest.save(d) : null });
     }
     if (p.startsWith('/api/backtest/')) {

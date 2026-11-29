@@ -15,6 +15,10 @@ The earlier draft with unverified release numbers is preserved in `docs/archive/
 
 ## Unreleased
 
+- Thesis weights while an exchange rate is missing, a follow-up to AUDITFIX-003 (branch `fix/thesis-fx-weights` on top of `fix/reporting-integrity`; not merged). The Theses panel, Event Radar and the weekly digest computed weights against a net worth that counted unconverted amounts one-for-one. That could raise a false "above max weight" alert or show a breached holding as a small weight. While a held currency has no rate to base, they now show no weights and no max-weight alert, and they name the missing currency, as guardrails do.
+  - `theses.report()` takes the gap and returns `notes`. Event Radar leaves out weights, max-weight and guardrail prompts. The digest states the gap at the top and reports guardrail limits it could not check, instead of "no breaches".
+  - Only currencies still held (positions or non-zero cash) count, for guardrails too. A currency seen only in past sells does not affect net worth.
+  - Verified: 5 unit tests cover a false alert and a hidden breach in Theses, Radar and the digest. An HTTP test covers `/api/theses`, `/api/radar`, `/api/digest` and `/api/guardrails`, and a browser test (`THESESFX.spec.ts`) covers the panel note. 380 app tests, typecheck, web build check, and 305 agent tests with secret scan pass. Screenshot tests were not run; the note appears only while a rate is missing.
 - Valuation and reporting fixes from the SWEEP-002 audit (AUDITFIX-003, branch `fix/reporting-integrity` on top of `fix/ledger-import-integrity`; not merged).
   - Look-through exposure leaves out holdings and cash whose currency has no rate to base, instead of counting JPY 10,000 as USD 10,000. It lists them in `fxMissing` and `unvalued`, and the panel says so. Guardrails compute no weights while a rate is missing and say which currency.
   - A holdings file with a non-text ticker, name or issuer, an unknown type, or a non-object constituent marks its fund invalid, with its value unmapped. It no longer breaks the whole exposure request.
