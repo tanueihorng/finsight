@@ -15,6 +15,7 @@ The earlier draft with unverified release numbers is preserved in `docs/archive/
 
 ## Unreleased
 
+- Agent dependencies: `hono` 4.13.23 and `@hono/node-server` 2.1.11 (lockfile only), clearing seven GitHub advisories, all moderate. The MCP SDK pulls them in, but FinSight's MCP server uses stdio, so their HTTP code was never reached. `npm audit` is clean for the app and the agent.
 - The login screen's FINSIGHT wordmark stays on one line at every window width. On wide windows (about 1900px and up) "SIGHT" used to wrap below "FIN"; its size is now capped to the column width. Narrower windows look the same as before. Service-worker shell is `v63`.
 - Thesis weights while an exchange rate is missing, a follow-up to AUDITFIX-003 (PR #18, merged at `6f7e464`). The Theses panel, Event Radar and the weekly digest computed weights against a net worth that counted unconverted amounts one-for-one. That could raise a false "above max weight" alert or show a breached holding as a small weight. While a held currency has no rate to base, they now show no weights and no max-weight alert, and they name the missing currency, as guardrails do.
   - `theses.report()` takes the gap and returns `notes`. Event Radar leaves out weights, max-weight and guardrail prompts. The digest states the gap at the top and reports guardrail limits it could not check, instead of "no breaches".
