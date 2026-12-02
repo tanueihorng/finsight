@@ -70,6 +70,36 @@ test('malformed IBKR cells and missing cash avoid false matches', () => {
   assert.match(summary.notes.join(' '), /converted cash summary/);
 });
 
+test('IBKR cutoff catches activity on a later local or UTC day', () => {
+  const tz = process.env.TZ;
+  try {
+    for (const [zone, time] of [['Asia/Singapore', '2025-06-30T23:00:00Z'], ['America/New_York', '2025-07-01T00:00:00Z']] as const) {
+      process.env.TZ = zone;
+      const a = account();
+      a.positions[0]!.lots.push({ q: 5, px: 100, fxUsd: 1, t: Date.parse(time) });
+      a.positions[0]!.quantity = 15;
+      const r = reconcileStatement(a, statement(), CUTOFF, true, new Date('2025-07-05T00:00:00Z'));
+      assert.equal(r.status, 'unavailable', zone);
+      assert.match(r.notes.join(' '), /later activity/);
+    }
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
+
+test('IBKR base currency without a native row, and zero-balance rows, are not discrepancies', () => {
+  const noSgd = statement().replace('Base Currency,USD', 'Base Currency,SGD').replace(/^Cash Report,Data,Ending Cash,SGD.*\n/m, '');
+  const a = account();
+  delete a.cash.SGD;
+  const r = reconcileStatement(a, noSgd, CUTOFF, true);
+  assert.equal(r.status, 'compared');
+  assert.deepEqual(r.cash.map((row) => [row.key, row.status]), [['USD', 'match']]);
+  const held = reconcileStatement(account(), noSgd, CUTOFF, true);
+  assert.equal(held.status, 'partial');
+  assert.match(held.notes.join(' '), /converted cash summary/);
+  const zero = reconcileStatement(a, statement().replace('Ending Cash,SGD,100', 'Ending Cash,SGD,0'), CUTOFF, true);
+  assert.equal(zero.status, 'compared');
+  assert.deepEqual(zero.cash.map((row) => [row.key, row.finsight, row.status]), [['SGD', 0, 'match'], ['USD', 500, 'match']]);
+});
+
 test('EDGAR extracts only unambiguous discrete period facts from the selected accession', () => {
   const acc = '0000000001-25-000001', filed = '2025-07-30', end = '2025-06-30';
   const filing = extractFiling({ filings: { recent: { form: ['8-K', '10-Q'], accessionNumber: ['', acc],

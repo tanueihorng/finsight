@@ -1,6 +1,7 @@
 import { applyExchangeSuffix, isKnownListingExchange, parseNumberCell, splitCsvLine } from './csv.ts';
 import type { StoredAccount } from './model.ts';
 import { isCalendarDate } from '../shared/lookthrough.ts';
+import { reviewToday } from './review-records.ts';
 import type { Reconciliation, ReconciliationRow } from '../shared/reconciliation.ts';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -118,21 +119,25 @@ function parseStatement(csv: unknown) {
     if (!cash.values.size) {
       cash.complete = false;
       notes.push('No native-currency Ending Cash totals were found.');
-    } else if (convertedTotal && (!baseCurrency || !cash.values.has(baseCurrency))) {
+    } else if (convertedTotal && !baseCurrency) {
       cash.complete = false;
       notes.push('The converted cash summary cannot establish the native base-currency balance.');
     }
   }
-  return { cutoff, positions, cash, notes };
+  // IBKR lists every currency it holds. A missing base-currency row only matters
+  // when FinSight holds that currency; reconcileStatement decides.
+  const baseUnlisted = cash.complete && baseCurrency && CURRENCY.test(baseCurrency) && !cash.values.has(baseCurrency) ? baseCurrency : undefined;
+  return { cutoff, positions, cash, notes, baseUnlisted };
 }
 
-function rowsFor(broker: Section, local: Map<string, number>, localComplete: boolean, tolerance: number): ReconciliationRow[] {
+function rowsFor(broker: Section, local: Map<string, number>, localComplete: boolean, tolerance: number, zeroWhenAbsent = false): ReconciliationRow[] {
   const keys = [...new Set([...broker.values.keys(), ...local.keys()])].sort();
   return keys.flatMap((key) => {
     if (key.endsWith('\0') || broker.values.has(key + '\0')) return [];
     const source = broker.values.get(key);
     const a = source?.amount ?? null;
-    const b = local.get(key) ?? null;
+    // FinSight drops a cash currency once it reaches zero; IBKR may still list it at 0.
+    const b = local.get(key) ?? (zeroWhenAbsent && localComplete && a === 0 ? 0 : null);
     if ((a === null && !broker.complete) || (b === null && !localComplete)) return [];
     const difference = a !== null && b !== null ? b - a : null;
     const status = a === null ? 'FinSight only' : b === null ? 'broker only'
@@ -150,9 +155,12 @@ export function reconcileStatement(account: StoredAccount, csv: unknown, localCu
     account: { id: account.id, name: account.name }, statementCutoff: statement.cutoff, localCutoff,
     comparedAt: now.toISOString(), status: 'unavailable', notes: statement.notes, positions: [], cash: [],
   };
-  const end = Date.parse(localCutoff + 'T23:59:59.999Z');
-  const laterActivity = account.transactions.some(({ time }) => typeof time === 'number' && time > end)
-    || account.positions.some(({ lots }) => lots.some(({ t }) => typeof t === 'number' && t > end))
+  // Imports store UTC midnight; manual entries store the actual time. A time is
+  // after the cutoff if its UTC or local calendar day is, so neither slips through.
+  const after = (t: unknown) => typeof t === 'number' && Number.isFinite(t)
+    && (new Date(t).toISOString().slice(0, 10) > localCutoff || reviewToday(new Date(t)) > localCutoff);
+  const laterActivity = account.transactions.some(({ time }) => after(time))
+    || account.positions.some(({ lots }) => lots.some(({ t }) => after(t)))
     || account.dividends.some(({ date }) => isCalendarDate(date) && date > localCutoff);
   if (localCutoff !== statement.cutoff || laterActivity) {
     result.notes.push(localCutoff !== statement.cutoff ? 'Statement cutoff does not match the confirmed FinSight cutoff.'
@@ -175,10 +183,14 @@ export function reconcileStatement(account: StoredAccount, csv: unknown, localCu
     if (!CURRENCY.test(ccy) || !usableAmount(value)) cashComplete = false;
     else cash.set(ccy, value);
   }
+  if (statement.baseUnlisted && cash.has(statement.baseUnlisted)) {
+    statement.cash.complete = false;
+    result.notes.push('The converted cash summary cannot establish the native base-currency balance.');
+  }
   if (!positionsComplete) result.notes.push('Some local positions lack a usable quantity or listing/currency identity.');
   if (!cashComplete) result.notes.push('Some local cash entries cannot be compared.');
   result.positions = rowsFor(statement.positions, positions, positionsComplete, 1e-8);
-  result.cash = rowsFor(statement.cash, cash, cashComplete, 0.005);
+  result.cash = rowsFor(statement.cash, cash, cashComplete, 0.005, true);
   result.status = statement.positions.complete && statement.cash.complete && positionsComplete && cashComplete ? 'compared'
     : result.positions.length || result.cash.length || statement.positions.complete || statement.cash.complete ? 'partial' : 'unavailable';
   return result;
