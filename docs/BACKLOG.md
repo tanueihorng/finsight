@@ -71,6 +71,13 @@ The isolated synthetic browser verifies all three entry points.
 | [FEAT-021](features/FEAT-021-broker-statement-reconciliation.md) | Read-only IBKR closing positions and native-currency cash comparison |
 | [FEAT-030](features/FEAT-030-decision-follow-ups.md) | Dated follow-up checks, owner-recorded outcomes and retained decision context |
 
+## Warren Mode
+
+[FEAT-031](features/FEAT-031-warren-mode.md) / `WARREN-001` and `WARRENVALUE-001` are
+implemented on `feat/warren-mode`. Use `/warren TICKER` for a captured owner’s review,
+a skeptical pass, an intrinsic-value range and a margin-of-safety check when the
+evidence supports it. A FinSight detail entry point remains a future slice.
+
 ## Deferred proposals
 
 | Spec | Proposal | Execution relationship | Gate |

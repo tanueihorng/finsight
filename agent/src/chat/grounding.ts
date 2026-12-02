@@ -47,7 +47,9 @@ function claims(answer: string): Claim[] {
 function traced(c: Claim, numbers: readonly number[]): boolean {
   const tol = 0.5 * 10 ** -c.fig.decimals * c.scale + 1e-9;
   const v = c.fig.value * c.scale;
-  return numbers.some((n) => [n, -n, n * 100, -n * 100].some((x) => Math.abs(v - x) <= tol));
+  // Only a percentage may be a fraction ×100 (0.25 → 25%); "$60,000" never traces to 600.
+  const forms = (n: number) => c.fig.percent ? [n, -n, n * 100, -n * 100] : [n, -n];
+  return numbers.some((n) => forms(n).some((x) => Math.abs(v - x) <= tol));
 }
 
 /** Check an answer against the evidence texts it may draw on. */

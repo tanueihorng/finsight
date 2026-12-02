@@ -476,7 +476,7 @@ export function createResearchTools(fetchImpl: typeof fetch = fetch): ToolDef[] 
         if (!q || q.currency !== 'USD') block('no_usd_price', 'No USD price available.');
         if (a.discountRatePct <= a.terminalGrowthPct) block('discount_not_above_terminal', `Discount rate ${a.discountRatePct}% must exceed terminal growth ${a.terminalGrowthPct}%.`);
         if (f.balance.netDebt === null) block('net_debt_unknown', 'Net debt unknown; equity value would mis-state leverage.');
-        const base = { source: 'SEC XBRL company facts + FinSight /api/quote, computed in code', sourceClass: 'primary', retrievedAt, company: title, cik, price: q,
+        const base = { source: 'SEC XBRL company facts + FinSight /api/quote, computed in code', sourceClass: 'primary', retrievedAt, company: title, cik, price: q ? { ...q, symbol: sym } : null,
           asOf: `FCF to ${f.ttm.operatingCashFlow?.periodEnd ?? 'n/a'}; price ${q?.marketTime?.slice(0, 10) ?? 'n/a'}`, inputs: { fcfTtm: fcf0, fcfPeriodEnd: f.ttm.operatingCashFlow?.periodEnd ?? null, stockCompDeducted: a.deductStockComp && sbc !== null, sbcTtm: sbc, netDebt: f.balance.netDebt, netDebtAsOf: f.balance.debtAsOf, shares, discountRatePct: a.discountRatePct, terminalGrowthPct: a.terminalGrowthPct, years: a.years, fade: 'first-year growth fades linearly to terminal growth by the final explicit year' }, revenueCagr: f.revenueCagr, marginsPct: f.marginsPct };
         if (blockers.length || fcf0 === null || !shares || !q || f.balance.netDebt === null) return { ...base, status: 'refused', refusedFor: blockers, gaps };
         const D = { fcf0, discount: a.discountRatePct / 100, terminal: a.terminalGrowthPct / 100, years: a.years, fade: true, netDebt: f.balance.netDebt, shares: shares.value };

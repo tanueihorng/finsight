@@ -1,3 +1,4 @@
+import { annualOwnerInputs } from '../chat/warren-value.ts';
 // Web research tools: config-selected DeepSeek or Tavily/Brave search,
 // SSRF-guarded page fetch with readable-text extraction, and SEC EDGAR
 // primary sources. Every result is a citation; fetched text is UNTRUSTED data.
@@ -418,8 +419,8 @@ export function createWebTools(fetchImpl: typeof fetch = fetch, fetchPage = guar
   {
     name: 'edgar_filings',
     description: 'Recent SEC EDGAR filings (10-K, 10-Q, 8-K, etc.) for a US-listed company: form, filing date, period and document URL. Primary source.',
-    input: z.object({ ticker, forms: z.array(z.string().max(10)).max(10).optional(), limit: z.number().int().min(1).max(40).default(15) }),
-    async handler({ ticker: t, forms, limit }, ctx) {
+    input: z.object({ ticker, forms: z.array(z.string().max(10)).max(10).optional(), limit: z.number().int().min(1).max(40).default(15), companyProfile: z.boolean().optional() }),
+    async handler({ ticker: t, forms, limit, companyProfile }, ctx) {
       const { cik, title } = await cikFor(ctx, t);
       const sub = await secJson(ctx, `https://data.sec.gov/submissions/CIK${cik}.json`, 6 * 3600e3);
       const r = sub.filings?.recent || {};
@@ -432,7 +433,7 @@ export function createWebTools(fetchImpl: typeof fetch = fetch, fetchPage = guar
       }
       const retrievedAt = new Date().toISOString();
       ctx.citations.push({ type: 'citation', url: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}`, title: `${title} filings (SEC EDGAR)`, retrievedAt, class: 'primary' });
-      return { source: 'SEC EDGAR submissions API', sourceClass: 'primary', retrievedAt, company: title, cik, filings: rows };
+      return { source: 'SEC EDGAR submissions API', sourceClass: 'primary', retrievedAt, company: title, cik, filings: rows, ...(companyProfile ? { profile: { sic: typeof sub.sic === 'string' ? sub.sic : null, exchanges: Array.isArray(sub.exchanges) ? sub.exchanges.filter((x: unknown) => typeof x === 'string').slice(0, 12) : [], tickers: Array.isArray(sub.tickers) ? sub.tickers.filter((x: unknown) => typeof x === 'string').slice(0, 12) : [] } } : {}) };
     },
   },
   {
@@ -442,9 +443,10 @@ export function createWebTools(fetchImpl: typeof fetch = fetch, fetchPage = guar
       ticker,
       concepts: z.array(z.string().regex(/^[A-Za-z]{3,120}$/)).min(1).max(12).default(['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'NetIncomeLoss', 'EarningsPerShareDiluted', 'OperatingIncomeLoss']),
       periods: z.number().int().min(1).max(12).default(6),
+      ownerValuation: z.boolean().optional().describe('Include comparable annual cash-flow inputs and cover-page shares for the Warren equity model.'),
     }),
     timeoutMs: 45_000,
-    async handler({ ticker: t, concepts, periods }, ctx) {
+    async handler({ ticker: t, concepts, periods, ownerValuation }, ctx) {
       const { cik, title } = await cikFor(ctx, t);
       const facts = await secJson(ctx, `https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, 12 * 3600e3);
       const { taxonomy, facts: gaap, concept } = reportedFacts(facts);
@@ -468,6 +470,7 @@ export function createWebTools(fetchImpl: typeof fetch = fetch, fetchPage = guar
       const retrievedAt = new Date().toISOString();
       ctx.citations.push({ type: 'citation', url: `https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, title: `${title} XBRL company facts (SEC)`, retrievedAt, class: 'primary' });
       return { source: 'SEC XBRL company facts', sourceClass: 'primary', retrievedAt, company: title, cik, taxonomy, concepts: out,
+        ...(ownerValuation && taxonomy === 'us-gaap' ? { ownerCashInputs: annualOwnerInputs(gaap, latestShares(facts)) } : {}),
         missing: concepts.filter((c: string) => !gaap[concept(c)]),
         note: (taxonomy === 'ifrs-full' ? 'IFRS filer (foreign private issuer): values come from the annual 20-F in the reporting currency named by unit; a USD unit beside it is a convenience translation. Interim results are furnished on 6-K without XBRL, so there are no quarterly values here; use the 6-K earnings release. ' : 'Quarterly 10-Q values can be year-to-date for flow items; check fp and end dates. ') + 'changePctFromPriorYear is computed in code from the listed annual values; quote it rather than describing growth as doubling or similar.' };
     },
