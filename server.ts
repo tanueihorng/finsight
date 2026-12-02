@@ -2,6 +2,10 @@ import { transfer } from './lib/transfers.ts';
 import { sandboxSnapshot } from './lib/sandbox.ts';
 import { MAX_DRAFT_TRADES, SANDBOX_CURRENCY, SANDBOX_SYMBOL } from './shared/sandbox.ts';
 import { previewTradeImport, importTrades } from './lib/trade-import.ts';
+import { reconcileStatement } from './lib/reconciliation.ts';
+import { listFollowups, saveFollowup } from './lib/decision-followups.ts';
+import * as thesisReviews from './lib/thesis-reviews.ts';
+import { latestFiling } from './lib/filing-evidence.ts';
 /*
  * FINSIGHT // PERSONAL TERMINAL  -  backend
  * ----------------------------------------------------------------------------
@@ -423,6 +427,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const b = await readBody(req); await transfer(b.symbol, b.quantity, acct, b.toAccount);
       return sendJson(res, 200, await portfolioWithQuotes(base, acct));
     }
+    if (p === '/api/portfolio/reconcile' && req.method === 'POST') {
+      if (activeBook() !== 'real') return sendJson(res, 409, { error: 'Switch to REAL to compare an IBKR statement.' });
+      if (!acct || acct === 'ALL') return sendJson(res, 400, { error: 'Choose one account to reconcile.' });
+      const b = await readBody(req);
+      const account = loadPortfolio({ backupCorrupt: false }).accounts.find((a) => a.id === acct);
+      if (!account) return sendJson(res, 404, { error: 'Account not found.' });
+      try { return sendJson(res, 200, reconcileStatement(account, b?.csv, b?.cutoff, b?.confirmed)); }
+      catch (e) { return sendJson(res, 400, { error: (e as Error).message }); }
+    }
     if (p === '/api/portfolio/import-preview' && req.method === 'POST') {
       const b = await readBody(req); return sendJson(res, 200, previewTradeImport(b.csv, acct));
     }
@@ -492,6 +505,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         catch (e) { return sendJson(res, 400, { error: (e as Error).message }); }
       }
       return sendJson(res, 200, await guardrailReport(base));
+    }
+    if (p === '/api/thesis-reviews' || p.startsWith('/api/thesis-reviews/')) {
+      try {
+        const body = req.method === 'POST' ? await readBody(req) : undefined;
+        const symbol = thesisReviews.reviewSymbol(u.searchParams.get('symbol'));
+        if (req.method === 'GET' && p === '/api/thesis-reviews') return sendJson(res, 200, thesisReviews.history(symbol));
+        if (req.method === 'GET' && p === '/api/thesis-reviews/filing') return sendJson(res, 200, await latestFiling(symbol));
+        if (req.method === 'POST' && p === '/api/thesis-reviews/preview') return sendJson(res, 200, thesisReviews.previewReview(symbol, body));
+        if (req.method === 'POST' && p === '/api/thesis-reviews/save') return sendJson(res, 200, thesisReviews.saveReview(symbol, body));
+        return sendJson(res, 404, { error: 'Unknown endpoint' });
+      } catch (e) { return sendJson(res, 400, { error: (e as Error).message }); }
     }
     if (p === '/api/theses' || p.startsWith('/api/theses/')) {
       // FEAT-017 §2: owner-written theses joined with whole-book holdings.
@@ -563,6 +587,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         }
       } catch (e) { return sendJson(res, 400, { error: (e as Error).message }); }
       return sendJson(res, 404, { error: 'Unknown endpoint' });
+    }
+    if (p === '/api/decision-followups') {
+      if (req.method === 'GET') return sendJson(res, 200, listFollowups());
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try { return sendJson(res, 200, saveFollowup(await readBody(req))); }
+      catch (e) { return sendJson(res, 400, { error: (e as Error).message }); }
     }
     if (p === '/api/decisions' && req.method === 'GET') return sendJson(res, 200, decisionsReport()); // FEAT-017 §3, read-only
     if (p === '/api/events') return sendJson(res, 200, await upcomingEvents(acct));

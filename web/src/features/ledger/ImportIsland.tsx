@@ -4,6 +4,8 @@ import { api } from '../../api/client.ts';
 import { confirmDialog } from '../../ui/dialog.tsx';
 import { useModalFocus } from '../../ui/modalFocus.ts';
 import type { ImportResult, Portfolio } from '../../../../shared/types.ts';
+import ReconciliationForm from './ReconciliationForm.tsx';
+import { useBook } from '../paper/book.ts';
 import { importStatusText } from './ledger.ts';
 
 // CSV import modal (D4). Opened by store.importOpen (the IMPORT button and the
@@ -15,6 +17,9 @@ const qs = () => { const { base, account } = store().getState(); return `?base=$
 
 export default function ImportIsland() {
   const open = useStore(store(), (s) => s.importOpen);
+  const book = useBook();
+  const [reconciling, setReconciling] = useState(false);
+  const showReconciliation = reconciling && book === 'real';
   const account = useStore(store(), (s) => s.account);
   const [preview, setPreview] = useState<Preview>();
   const [busy, setBusy] = useState(false);
@@ -24,11 +29,12 @@ export default function ImportIsland() {
   const [status, setStatus] = useState<Status>({ m: '', k: '' });
   const textRef = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => { clearTimeout(closeTimer.current); if (open) textRef.current?.focus(); }, [open]);
+  useEffect(() => { clearTimeout(closeTimer.current); if (open) (showReconciliation ? backRef.current : textRef.current)?.focus(); }, [open, showReconciliation]);
   useEffect(() => () => clearTimeout(closeTimer.current), []);
-  const close = () => store().setState({ importOpen: false });
-  useModalFocus(open, close, boxRef, { initialFocus: () => textRef.current });
+  const close = () => { setReconciling(false); store().setState({ importOpen: false }); };
+  useModalFocus(open, close, boxRef, { initialFocus: () => showReconciliation ? backRef.current : textRef.current });
 
   async function doImport() {
     const csv = text.trim();
@@ -64,11 +70,12 @@ export default function ImportIsland() {
 
   return (
     <div id="import-modal" className={open ? 'modal' : 'modal hidden'} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="modal-box" ref={boxRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Import holdings · CSV">
+      <div className="modal-box" ref={boxRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={showReconciliation ? "IBKR statement reconciliation" : "Import holdings · CSV"}>
         <div className="modal-head">
-          <span className="panel-title">IMPORT HOLDINGS · CSV</span>
+          <span className="panel-title">{showReconciliation ? "IBKR STATEMENT RECONCILIATION" : "IMPORT HOLDINGS · CSV"}</span>
           <button id="import-close" aria-label="Close dialog" className="x-btn" onClick={close}>✕</button>
         </div>
+        {showReconciliation ? <div className="modal-body"><button className="mini-btn" ref={backRef} onClick={() => setReconciling(false)}>Back to import</button>{open && <ReconciliationForm />}</div> : <>
         <div className="modal-body">
           <p className="muted small">Paste CSV or choose a file. Expected columns (header row optional):
             {' '}<b>symbol, quantity, avg_price</b>, and optionally <b>date</b> (YYYY-MM-DD) to record the real
@@ -86,9 +93,11 @@ export default function ImportIsland() {
           <div id="import-status" className={'cmd-status ' + status.k}>{status.m}</div>
         </div>
         <div className="modal-foot">
+          {book === 'real' && <button className="mini-btn" disabled={busy} onClick={() => setReconciling(true)}>Reconcile IBKR statement</button>}
           <button id="import-clear" className="mini-btn" onClick={() => void clearAll()}>CLEAR ALL POSITIONS</button>
           <button id="import-do" className="mini-btn solid" disabled={busy || (preview?.kind === 'trades' && preview.added === 0)} onClick={() => void doImport()}>{busy ? 'WORKING…' : preview?.kind === 'trades' ? 'CONFIRM IMPORT' : 'IMPORT'}</button>
         </div>
+        </>}
       </div>
     </div>
   );

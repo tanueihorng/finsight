@@ -1,5 +1,6 @@
 // FEAT-017 §2 Thesis tracker: the owner's written case per holding, its
 // disproving conditions and review dates. FinSight never writes a verdict.
+import ThesisReview from './ThesisReview.tsx';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheses } from '../../api/queries.ts';
@@ -87,6 +88,7 @@ function CheckForm({ t, base, onDone }: { t: Thesis; base: string; onDone: () =>
 function Detail({ r, base, onEdit }: { r: ThesisRow; base: string; onEdit: () => void }) {
   const client = useQueryClient();
   const [checking, setChecking] = useState(false);
+  const [filings, setFilings] = useState(false);
   const t = r.thesis!;
   const del = async () => {
     if (!await confirmDialog({ title: `Delete the ${t.symbol} thesis?`, body: 'Its review history is deleted too. This cannot be undone.', ok: 'DELETE', danger: true })) return;
@@ -98,8 +100,10 @@ function Detail({ r, base, onEdit }: { r: ThesisRow; base: string; onEdit: () =>
     {v && <div className="dim">Fair value {v.low != null ? fmt(v.low, 2) : '?'}–{v.high != null ? fmt(v.high, 2) : '?'} {v.currency ?? ''}{v.note ? ` · ${v.note}` : ''}{r.last != null ? ` · last ${fmt(r.last, 2)} ${r.currency}` : ''}</div>}
     {!!t.triggers.length && <ul className="th-list">{t.triggers.map((g, i) => <li key={i}><span className={g.urgent ? 'down' : 'dim'}>{g.urgent ? 'URGENT' : 'CORROBORATE'} · {g.kind}</span> {g.text}</li>)}</ul>}
     {!!t.checks.length && <div className="th-hist">{t.checks.slice(0, 5).map((c, i) => <div key={i}><span className="dim">{c.date}</span> <span className={VERDICT_CLASS[c.verdict]}>{VERDICT_TEXT[c.verdict]}</span>{c.note ? ` — ${c.note}` : ''}</div>)}</div>}
+    {filings && <ThesisReview symbol={t.symbol} assumptions={[...new Set(t.triggers.map((trigger) => trigger.text))]} close={() => setFilings(false)} />}
     {checking ? <CheckForm t={t} base={base} onDone={() => setChecking(false)} /> :
-      <div className="gr-actions"><button className="mini-btn" onClick={() => setChecking(true)}>RECORD REVIEW</button><button className="mini-btn" onClick={onEdit}>EDIT</button><span className="grow" /><button className="mini-btn" onClick={del}>DELETE</button></div>}
+      <div className="gr-actions"><button className="mini-btn" onClick={() => setChecking(true)}>RECORD REVIEW</button>{/^[A-Z]{1,6}(?:-[A-Z])?$/.test(t.symbol) && !filings &&
+        <button className="mini-btn" onClick={() => setFilings(true)}>Filing review</button>}<button className="mini-btn" onClick={onEdit}>EDIT</button><span className="grow" /><button className="mini-btn" onClick={del}>DELETE</button></div>}
   </div>;
 }
 
