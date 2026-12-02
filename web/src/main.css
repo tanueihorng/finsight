@@ -81,6 +81,10 @@
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; color: var(--text);
 }
 
+/* FX risk: the per-buy table scrolls after about 8 rows, header pinned */
+.fxr-lots { max-height: 232px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; }
+.fxr-lots .tbl tbody tr:last-child td { border-bottom: 0; }
+
 /* backtester */
 .bt-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; margin-bottom: 10px; }
 .bt-form label { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .5px; color: var(--muted); min-width: 0; }
