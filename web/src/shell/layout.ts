@@ -29,18 +29,31 @@ export function parseHidden(raw: string | null): string[] {
 export function parseLayout(raw: string | null): SavedLayout | null {
   try { const v = JSON.parse(raw || 'null') as SavedLayout | null; return v && typeof v === 'object' ? v : null; } catch { return null; }
 }
-// Legacy applyLayout appended each saved pid, in saved order, to the end of
-// its saved column (left first, then right); unsaved panels keep their place.
+// Saved pids keep their saved column and order (a pid saved twice: the last
+// wins, as legacy applyLayout). A panel the saved layout does not name, such
+// as one added after it was saved, goes in its default column right after the
+// nearest panel that precedes it by default (else before the nearest that
+// follows it), so new panels never pile up at the top of a column.
 export function applySaved(defaults: Columns, saved: SavedLayout | null): Columns {
-  const cols: Columns = { left: [...defaults.left], right: [...defaults.right] };
-  if (!saved) return cols;
+  if (!saved) return { left: [...defaults.left], right: [...defaults.right] };
   const known = new Set([...defaults.left, ...defaults.right]);
+  const where = new Map<string, Side>();
+  (['left', 'right'] as const).forEach((side) => { for (const pid of saved[side] || []) if (known.has(pid)) where.set(pid, side); });
+  const cols: Columns = { left: [], right: [] };
   (['left', 'right'] as const).forEach((side) => {
-    for (const pid of saved[side] || []) {
-      if (!known.has(pid)) continue;
-      cols.left = cols.left.filter((p) => p !== pid); cols.right = cols.right.filter((p) => p !== pid);
-      cols[side].push(pid);
-    }
+    for (const pid of saved[side] || []) if (where.get(pid) === side && !cols[side].includes(pid)) cols[side].push(pid);
+  });
+  (['left', 'right'] as const).forEach((side) => {
+    const order = defaults[side];
+    order.forEach((pid, i) => {
+      if (where.has(pid)) return;
+      const col = cols[side];
+      const prev = order.slice(0, i).reverse().find((p) => col.includes(p));
+      const next = prev ? undefined : order.slice(i + 1).find((p) => col.includes(p));
+      const at = prev ? col.indexOf(prev) + 1 : next ? col.indexOf(next) : col.length;
+      col.splice(at, 0, pid);
+      where.set(pid, side);
+    });
   });
   return cols;
 }
