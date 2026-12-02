@@ -113,6 +113,10 @@ function openStream() {
     fn(d);
   });
   type D = { turnId: string; [k: string]: unknown };
+  on<D>('warren.stage', (d) => {
+    const message = String(d.message || '');
+    if (message) { set({ status: { ...get().status, verb: message } }); updateTurn(d.turnId, (t) => addNotice(t, message, '')); }
+  });
   on<D>('council.progress', (d) => updateTurn(d.turnId, (t) => addCouncil(t, String(d.text))));
   on<D>('turn.started', (d) => { setRunning(d.turnId); updateTurn(d.turnId, (t) => ({ ...t, label: String(d.label || ''), search: d.search ? String(d.search) : undefined })); if (d.lens && d.lens !== 'balanced:1') updateTurn(d.turnId, (t) => addNotice(t, 'Lens ' + String(d.lens), '')); if (d.skill) updateTurn(d.turnId, (t) => addNotice(t, `using skill ${d.skill}`, '')); });
   on<D>('message.delta', (d) => { const text = String(d.text || ''); updateTurn(d.turnId, (t) => addText(t, text)); set({ status: { ...get().status, chars: get().status.chars + text.length }, stick: get().stick + 1 }); });
@@ -176,6 +180,7 @@ function renderHistory(messages: Message[], citations: Citation[], uiViews: UiVi
     const asst = msgs.filter((m) => m.role !== 'user');
     if (!asst.length) continue;
     const lens = user?.blocks.find((b) => b.type === 'notice' && b.kind === 'lens');
+    if (user?.blocks.some((b) => b.type === 'notice' && b.kind === 'workflow' && /^warren:\d+$/.test(b.text ?? ''))) updateTurn(k, (t) => addNotice(t, 'Warren Mode', ''));
     if (lens?.text && lens.text !== 'balanced:1') updateTurn(k, (t) => addNotice(t, 'Lens ' + lens.text, ''));
     let brain = '';
     for (const m of asst) {
@@ -319,13 +324,13 @@ async function slash(cmd: string) {
     const bad = lines.filter((l) => l.ok === false || /error|failed/.test(String(l.kind)) || l.status === 'failed' || (Number(l.status) >= 500)).slice(-12);
     return sys(bad.length ? bad.map((l) => `${String(l.ts).slice(5, 19)} ${l.kind} ${l.tool || l.path || l.brain || ''} ${l.code || ''} ${l.error || l.message || ''}`.trim()).join('\n') : 'No recent errors in the interaction log.');
   }
-  return sys(`${s.name} answers from your FinSight data, strategy library, records and the web. Commands: /new · /clear · /delete · /model <id> · /cost [month] · /limits · /strategies · /skills · /logs. Skills: type / to browse. Attach files with ⊕, paste or drop.`);
+  return sys(`${s.name} answers from your FinSight data, strategy library, records and the web. Commands: /new · /clear · /delete · /model <id> · /cost [month] · /limits · /strategies · /skills · /logs · /warren TICKER [--margin N] [--hurdle N]. Skills: type / to browse. Attach files with ⊕, paste or drop.`);
 }
 export async function submit(text: string, pc: PageContext | undefined, restore: (t: string) => void) {
   const s = get();
   if ((!text && !s.files.length) || s.view === 'offline') return;
   const cmd = text.match(/^\/([\w-]+)/);
-  if (cmd && !((cmd[1] === 'committee' || cmd[1] === 'debate') && s.council) && !s.skills.some((x) => x.name === cmd[1])) { restore(''); try { await slash(text); } catch (e) { notice((e as Error).message, 'error'); } return; }
+  if (cmd && cmd[1]?.toLowerCase() !== 'warren' && !((cmd[1] === 'committee' || cmd[1] === 'debate') && s.council) && !s.skills.some((x) => x.name === cmd[1])) { restore(''); try { await slash(text); } catch (e) { notice((e as Error).message, 'error'); } return; }
   if (s.files.some((f) => f.state === 'uploading')) { notice('Wait for uploads to finish.', 'warn'); return; }
   const files = s.files.filter((f) => f.id);
   const brain = s.brain || undefined, effort = s.effort || undefined;

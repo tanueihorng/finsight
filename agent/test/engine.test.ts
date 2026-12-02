@@ -77,6 +77,13 @@ test('number check: figures that match no tool result are reported as unverified
   assert.match((notice as { text: string }).text, /2 of 4 figures .* \(12\.5%, S\$31,200\)/);
 });
 
+test('number check only scales fractions by 100 for percentages', () => {
+  assert.deepEqual(checkAnswer('Revenue was $60,000.', ['{"revenue":600}']).untraced, ['$60,000']);
+  assert.deepEqual(checkAnswer('Revenue was 60,000 dollars.', ['{"revenue":600}']).untraced, ['60,000']);
+  assert.deepEqual(checkAnswer('The margin was 25%.', ['{"margin":0.25}']).untraced, []);
+  assert.deepEqual(checkAnswer('Revenue was $600.', ['{"revenue":600}']).untraced, []);
+});
+
 test('number check reads each figure at its own position, not an earlier word with the same digits', async () => {
   // "500" inside "S&P500" is not a figure; the check used to find it anyway and crash on "500%".
   assert.deepEqual(checkAnswer('Compare S&P500 with a return of 500%.', []), { checked: 1, untraced: ['500%'] });

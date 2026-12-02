@@ -8,14 +8,33 @@ import { buildRegistry } from '../../agent/src/tools/index.ts';
 import { finsightClient } from '../../agent/src/tools/finsight.ts';
 import { createApi } from '../../agent/src/api/server.ts';
 import { BrainManifest } from '../../agent/src/brains/types.ts';
+import { ToolRegistry } from '../../agent/src/tools/registry.ts';
+import { warrenFixture, warrenDraft, warrenChallenge } from '../../agent/test/fixtures/warren.ts';
 import { AuditLog, setAudit } from '../../agent/src/obs/audit.ts';
 if (process.env.FINSIGHT_FAKE_MARKET !== '1' || !process.env.FINSIGHT_DATA_DIR?.includes('finsight-e2e-')) throw Error('Disposable synthetic E2E environment required');
 const cfg = loadConfig({ ...process.env, AGENT_BRAIN: 'council-fixture', KESTREL_COUNCIL: '1' });
 setAudit(new AuditLog(cfg.logsDir, cfg.logRetentionDays));
-const db = openDb(cfg.dbPath), bus = new EventBus(db), tools = buildRegistry(), finsight = finsightClient(cfg.finsightUrl, cfg.finsightDataDir);
+const db = openDb(cfg.dbPath), bus = new EventBus(db), finsight = finsightClient(cfg.finsightUrl, cfg.finsightDataDir);
+const source = warrenFixture(Date.now());
+const tools = new ToolRegistry().add(...buildRegistry().list().map((tool) => ({
+  ...tool,
+  handler: async (args, ctx) => {
+    if (!ctx.callId?.startsWith('warren-')) return tool.handler(args, ctx);
+    if (!(tool.name in source)) throw Error('Unexpected Warren fixture tool');
+    return source[tool.name];
+  },
+})));
 const manifest = BrainManifest.parse({ apiVersion: 1, kind: 'brain', id: 'council-fixture', label: 'Synthetic council fixture', model: 'fixture', transport: 'mock', pricing: { inputPerM: 0, outputPerM: 0, version: 'fixture' }, capabilities: { tools: true, streaming: false, contextTokens: 100000 }, costTier: '$', maxOutputTokens: 1200 });
 const brain = { kind: 'api', manifest, async step(req) {
  const data = JSON.parse(req.messages[0].blocks[0].text);
+ if (req.system.includes('Warren Mode, a Buffett-inspired')) {
+   if (req.tools.length) throw Error('Warren model stages must have no tool permissions');
+   const challenge = req.system.includes('Act as a skeptical reviewer');
+   if (!(challenge ? data.capture : data).evidence.some((e) => e.ref === 'earnings' && e.data?.excerpt)) throw Error('Missing frozen Warren capture');
+   if (challenge && !data.draft.moat.text) throw Error('Challenge needs the underwriting');
+   const text = JSON.stringify(challenge ? warrenChallenge : warrenDraft);
+   return { blocks: [{ type: 'text', text }], usage: { inputTokens: 100, outputTokens: 100 }, stopReason: 'end' };
+ }
  const question = String(data.question);
  if (req.system.startsWith('Research subject resolution.')) {
    const symbols = [...question.matchAll(/\b(AMD|NVDA|VOO)\b/gi)].map(m=>m[0].toUpperCase());

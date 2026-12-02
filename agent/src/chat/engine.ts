@@ -1,4 +1,6 @@
+import { parseWarrenRequest, type WarrenRequest } from './warren-value.ts';
 import { LENSES, LensId } from './council-contract.ts';
+import { runWarren, WARREN_COMMAND, WARREN_VERSION, warrenTicker } from './warren.ts';
 import { runStoredCouncil } from './council-service.ts';
 // Chat engine: runs one turn = user message → brain ⇄ tools loop → answer.
 // Guarantees: one running turn per thread (lock + optimistic version), every
@@ -74,15 +76,21 @@ export class ChatEngine {
       if (prior) return { turnId: prior, existing: true, version: thread.version };
     }
     if (this.running.has(thread.id)) throw new AgentError('CONFLICT', 'A reply is still running in this chat. Stop it or wait.', 409);
+    const warren = WARREN_COMMAND.test(content);
     // A picked search provider applies to API brains; CLI brains search through their own MCP process (config default).
-    const pick = input.search && input.search !== 'auto' && brain.kind === 'api' ? input.search : undefined;
+    const pick = !warren && input.search && input.search !== 'auto' && brain.kind === 'api' ? input.search : undefined;
     if (pick && !searchProviders(this.cfg).providers.find((p) => p.id === pick)?.available) throw new AgentError('SEARCH_NOT_CONFIGURED', `Search provider ${pick} has no API key`, 400);
     const cfg: Config = pick ? { ...this.cfg, searchProvider: pick } : this.cfg;
     if (brain.kind === 'api' && store.spendSince(this.db, store.startOfToday()) >= this.cfg.limits.dayUsd) {
       throw new AgentError('BUDGET_EXCEEDED', `Daily API spend cap of US$${this.cfg.limits.dayUsd} reached. Raise limits.dayUsd in config.json or use a CLI brain.`, 429);
     }
+    if (warren) {
+      if (!warrenTicker(content)) throw new AgentError('BAD_INPUT', 'Use /warren followed by one US equity ticker, for example /warren AAPL --margin 25. Use 0–90 for margin and 5–25 for hurdle. Maintenance, working capital and filing must be supplied together.');
+      if (brain.kind !== 'api' || brain.manifest.capabilities.nativeSearch) throw new AgentError('BAD_INPUT', 'Warren Mode requires an API model without native web search.');
+      if (input.attachmentIds?.length) throw new AgentError('BAD_INPUT', 'Warren Mode takes one ticker and collects its own sources.');
+    }
     const savedLens = [...store.listMessages(this.db, thread.id)].reverse().flatMap((m) => m.blocks).find((b) => b.type === 'notice' && b.kind === 'lens');
-    const lens = LensId.parse(input.lens ?? (cfg.council && savedLens?.type === 'notice' ? savedLens.text.split(':')[0] : undefined) ?? 'balanced');
+    const lens = warren ? 'balanced' : LensId.parse(input.lens ?? (cfg.council && savedLens?.type === 'notice' ? savedLens.text.split(':')[0] : undefined) ?? 'balanced');
     const council = /^\/(committee|debate)(?:\s|$)/.test(content);
     if ((council || lens !== 'balanced') && !cfg.council) throw new AgentError('FEATURE_DISABLED', 'Council and lenses are not enabled');
     if (council && (brain.kind !== 'api' || brain.manifest.capabilities.nativeSearch)) throw new AgentError('BAD_INPUT', 'Council requires a supported API model without native search');
@@ -94,6 +102,7 @@ export class ChatEngine {
     if (council && brain.manifest.transport !== 'mock' && (brain.manifest.id !== 'deepseek-flash' || effort !== 'none')) throw new AgentError('COUNCIL_MODEL_UNQUALIFIED', 'Council release qualification currently covers DeepSeek Flash with thinking off only. Choose that model and effort.', 400);
     // Everything that can refuse the message runs before the thread changes.
     const blocks: Block[] = [{ type: 'text', text: content }, { type: 'notice', kind: 'lens', text: lens + ':1' }];
+    if (warren) blocks.push({ type: 'notice', kind: 'workflow', text: WARREN_VERSION });
     for (const id of (input.attachmentIds ?? []).slice(0, 5)) {
       const u = getUpload(this.cfg.home, id);
       if (!u) throw new AgentError('NOT_FOUND', `Attachment ${id} not found; upload it again`, 400);
@@ -101,7 +110,7 @@ export class ChatEngine {
     }
     const slash = content.match(/^\/([a-z0-9][a-z0-9-]{1,63})(?:\s|$)/);
     const skill = slash ? this.skills().get(slash[1]!) : undefined;
-    if (skill) blocks.push({ type: 'notice', kind: 'skill', text: JSON.stringify({ name: skill.name, instructions: skill.body }) });
+    if (skill && !warren) blocks.push({ type: 'notice', kind: 'skill', text: JSON.stringify({ name: skill.name, instructions: skill.body }) });
     if (input.pageContext && Object.values(input.pageContext).some(Boolean)) blocks.push({ type: 'notice', kind: 'page_context', text: JSON.stringify(input.pageContext).slice(0, 600) });
     const { version, turn } = this.db.transaction(() => {
       const version = store.bumpThreadVersion(this.db, thread.id, input.expectedVersion);
@@ -119,7 +128,7 @@ export class ChatEngine {
       if (this.running.get(thread.id)?.turnId === turn.id) this.running.delete(thread.id);
     };
     try {
-    this.bus.emit(thread.id, 'turn.started', { turnId: turn.id, brain: brainId, label: brain.manifest.label, skill: skill?.name, effort, search: cfg.searchProvider, lens: lens + ':1' });
+    this.bus.emit(thread.id, 'turn.started', { turnId: turn.id, brain: brainId, label: brain.manifest.label, skill: skill?.name, effort, search: cfg.searchProvider, lens: lens + ':1', ...(warren ? { workflow: WARREN_VERSION } : {}) });
     audit('turn.start', { turnId: turn.id, threadId: thread.id, brain: brainId, content, attachments: input.attachmentIds ?? [], skill: skill?.name, effort, search: cfg.searchProvider, pageContext: input.pageContext });
     void auditContext.run({ ...(auditContext.getStore() ?? {}), turnId: turn.id, threadId: thread.id }, () => this.run(thread.id, turn.id, brain, ctrl, cfg, effort)).finally(release);
     } catch (e) { // never leave a turn running with no worker to finish it
@@ -153,14 +162,21 @@ export class ChatEngine {
       pinnedBook ??= book;
       if (book !== pinnedBook) ctrl.abort(new AgentError('BOOK_CHANGED', `The portfolio switched from ${pinnedBook.toUpperCase()} to ${book.toUpperCase()} during this reply, so it was stopped before mixing the two. Ask again.`, 409));
     }) ?? this.finsight;
-    const ctx: ToolCtx = { cfg, db: this.db, finsight, signal: ctrl.signal, turnId, threadId,
+    const ctx: ToolCtx & { threadId: string; turnId: string } = { cfg, db: this.db, finsight, signal: ctrl.signal, turnId, threadId,
       budget: { searches: this.cfg.limits.searchesPerTurn, fetches: this.cfg.limits.fetchesPerTurn }, citations };
     let streamed = '', step = 0, costUsd = 0, councilUnknown = false, councilReadiness: string | null = null;
     const usageTotal: Usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
     const onText = (d: string) => { streamed += d; this.bus.delta(threadId, turnId, d); };
     try {
       const question = store.listMessages(this.db, threadId).filter((m) => m.turnId === turnId).flatMap((m) => m.blocks).find((b) => b.type === 'text');
-      if (brain.kind === 'api' && question?.type === 'text' && /^\/(committee|debate)(?:\s|$)/.test(question.text)) {
+      const warren = question?.type === 'text' ? parseWarrenRequest(question.text) : undefined;
+      if (warren && brain.kind === 'api') {
+        const result = await this.runWarrenTurn(warren, brain, ctx, usageTotal, effort);
+        step = result.steps; costUsd = store.turnSpend(this.db, turnId);
+        ctrl.signal.throwIfAborted();
+        onText(result.memo);
+        store.appendMessage(this.db, threadId, 'assistant', [{ type: 'text', text: result.memo }], { brain: brain.manifest.id, turnId });
+      } else if (brain.kind === 'api' && question?.type === 'text' && /^\/(committee|debate)(?:\s|$)/.test(question.text)) {
         const scopeNotice = store.listMessages(this.db, threadId).filter((m) => m.turnId === turnId).flatMap((m) => m.blocks).find((b) => b.type === 'notice' && b.kind === 'page_context');
         const lensNotice = store.listMessages(this.db, threadId).filter((m) => m.turnId === turnId).flatMap((m) => m.blocks).find((b) => b.type === 'notice' && b.kind === 'lens');
         const lens = LENSES.find((l) => l.id === (lensNotice?.type === 'notice' ? lensNotice.text.split(':')[0] : 'balanced'))!;
@@ -269,6 +285,58 @@ export class ChatEngine {
     entries = entries.filter(({ message }) => message.blocks.length > 0 || !!message.providerExtra);
     const selected = selectContext(entries.map((x) => x.message), budget, entries.map((x) => x.starts));
     return { ...selected, partialDocuments };
+  }
+
+  private async runWarrenTurn(request: WarrenRequest, brain: ApiBrain, ctx: ToolCtx & { threadId: string; turnId: string }, usage: Usage, effort?: Effort) {
+    const { threadId, turnId, signal } = ctx;
+    let steps = 0, toolIndex = 0;
+    const memo = await runWarren({
+      ticker: request.ticker, request, signal,
+      progress: (message) => {
+        audit('warren.stage', { workflow: WARREN_VERSION, message });
+        this.bus.emit(threadId, 'warren.stage', { turnId, message });
+      },
+      call: async (name, args) => {
+        const index = ++toolIndex;
+        const callId = `warren-${index}`;
+        const t = Date.now();
+        this.bus.emit(threadId, 'tool.started', { turnId, callId, name, argsSummary: summarizeArgs(args) });
+        const result = await this.tools.execute(name, args, { ...ctx, callId });
+        signal.throwIfAborted();
+        const { ok, content } = result;
+        const ms = Date.now() - t;
+        store.addTraceStep(this.db, turnId, index, { kind: 'tool', name, args, resultSummary: content.slice(0, 500), ok, ms });
+        store.appendMessage(this.db, threadId, 'user', [{ type: 'notice', kind: 'warren_evidence', text: JSON.stringify({ callId, name, ok, content }) }], { turnId });
+        this.bus.emit(threadId, 'tool.finished', { turnId, callId, name, ok, resultSummary: summarizeResult(content), ms });
+        return result;
+      },
+      analyze: async (stage, instructions, messages) => {
+        signal.throwIfAborted();
+        const system = this.system() + '\n\n' + instructions;
+        const reservation = steps < this.cfg.limits.turnSteps ? this.reserveStep(brain, threadId, turnId, system, [], messages) : null;
+        if (!reservation) {
+          this.bus.emit(threadId, 'budget.warning', { turnId, scope: 'turn', note: 'Warren Mode stopped before the next model step because the available budget was exhausted.' });
+          return null;
+        }
+        const t = Date.now(), index = ++steps;
+        audit('model.request', { turnId, threadId, stage: 'warren_' + stage, system, messages, tools: [], effort, reservedUsd: reservation.usd });
+        let result: StepResult;
+        try {
+          result = await this.stepWithRetry(brain, { system, messages, tools: [], signal, effort,
+            maxOutputTokens: reservation.maxOutputTokens, onText: () => {} }, threadId, turnId);
+        } catch (e) {
+          reservation.settle(e instanceof AgentError && e.code === 'PROVIDER_RATE_LIMIT' ? 0 : null);
+          throw e;
+        }
+        const cost = result.usage.inputTokens !== null && result.usage.outputTokens !== null ? costOf(brain.manifest, result.usage, result.searches) : null;
+        reservation.settle(cost, result.usage);
+        addUsage(usage, result.usage);
+        store.addTraceStep(this.db, turnId, index * 100, { kind: 'brain', name: stage, usage: result.usage, costUsd: cost ?? undefined, ms: Date.now() - t, ok: true });
+        audit('model.response', { turnId, threadId, stage: 'warren_' + stage, usage: result.usage, blocks: result.blocks, stopReason: result.stopReason });
+        return result;
+      },
+    });
+    return { memo, steps };
   }
 
   private async runApi(threadId: string, turnId: string, brain: ApiBrain, ctx: ToolCtx, ctrl: AbortController, onText: (d: string) => void,

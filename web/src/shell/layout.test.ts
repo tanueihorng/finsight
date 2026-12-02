@@ -5,12 +5,17 @@ import { applySaved, DEFAULT_COLUMNS, dropBefore, movePanel, parseHidden, parseL
 test('saved layout applies like legacy applyLayout', () => {
   assert.deepEqual(applySaved(DEFAULT_COLUMNS, null), DEFAULT_COLUMNS);
   const c = applySaved(DEFAULT_COLUMNS, { left: ['news', 'positions'], right: ['wealth', 'ghost'] });
-  assert.deepEqual(c.left.slice(-2), ['news', 'positions']); // saved pids move to the end, in order
+  assert.deepEqual(c.left.slice(0, 3), ['news', 'positions', 'performance']); // saved order kept; unsaved follow their default neighbour
   assert.ok(!c.right.includes('news'));
-  assert.equal(c.right.at(-1), 'wealth');
+  assert.ok(c.right.includes('wealth'));
   assert.ok(!c.left.includes('wealth'));
   assert.ok(!c.right.includes('ghost'));
   assert.equal(c.left.length + c.right.length, DEFAULT_COLUMNS.left.length + DEFAULT_COLUMNS.right.length);
+});
+
+test('panels added after a layout was saved follow their default neighbour, not the top', () => {
+  const old = { left: DEFAULT_COLUMNS.left.filter((p) => !['guardrails', 'theses', 'costbasis'].includes(p)), right: DEFAULT_COLUMNS.right.filter((p) => p !== 'radar') };
+  assert.deepEqual(applySaved(DEFAULT_COLUMNS, old), DEFAULT_COLUMNS);
 });
 
 test('moving, dropping and parsing', () => {

@@ -40,4 +40,6 @@ Selectors are for reading results; act the way a user would.
 | Theme | ⚙ Layout theme swatches | Colours change; charts redraw |
 | Lock | Clear the session or wait for expiry | Lock screen; polling stops; unlock restores the same view |
 | Kestrel | `↗ KESTREL` (⌘/) | Side panel opens with "Kestrel offline. The agent is turned off (AGENT_AUTOSTART=0)" and Retry; the verify server runs without the agent |
+| Warren Mode | Kestrel on the real-backend synthetic fixture, type `/warren AAPL --margin 25` | The challenged thesis says **Wait**. It shows a synthetic **$69.23–$111.11** range, a **$51.92** review price and the **17%** reverse-FCF result. The memo replays after reload |
+| Warren Mode owner earnings | Run the synthetic filing-linked maintenance and working-capital inputs from the Warren spec | **Owner earnings estimate** and a synthetic **$73.08–$112.22** range, with the linked annual filing and user-supplied assumptions |
 | Narrow screen | Resize to 390×844 | One column; no horizontal scroll; the lock screen hides everything else |
