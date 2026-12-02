@@ -60,6 +60,7 @@ const EXCHANGE_SUFFIX: Record<string, string> = {
   AU: '.AX', ASX: '.AX',
   CA: '.TO', TSX: '.TO', VENTURE: '.V',
 };
+export const isKnownListingExchange = (exchange: string): boolean => Object.hasOwn(EXCHANGE_SUFFIX, exchange);
 export function applyExchangeSuffix(symbol: string, exch: string | null | undefined): string {
   symbol = symbol.toUpperCase();
   if (/[.\-=^]/.test(symbol)) return symbol;            // already has a suffix/format

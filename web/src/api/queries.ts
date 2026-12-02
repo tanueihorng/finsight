@@ -222,6 +222,12 @@ export function useDecisions() {
     queryFn: ({ signal }) => api<import('../../../shared/decisions.ts').DecisionReport>('/api/decisions', { signal }) });
 }
 
+export function useDecisionFollowups() {
+  const { enabled } = useScope();
+  return useQuery({ queryKey: ['decision-followups'], enabled, staleTime: 60_000, refetchInterval: 300_000,
+    queryFn: ({ signal }) => api<import('../../../shared/decision-followups.ts').DecisionFollowups>('/api/decision-followups', { signal }) });
+}
+
 /** FEAT-015 §1: after-cost return decomposition (account-scoped like Dividends). */
 export function useCosts() {
   const { base, account, enabled } = useScope();

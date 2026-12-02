@@ -1,0 +1,103 @@
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  margin-block: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  white-space: normal;
+}
+.editor fieldset {
+  min-width: 0;
+  margin: 0;
+}
+.editor label:not(.check) {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.editor label :is(input:not([type=checkbox]), select, textarea) {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 10px;
+}
+.check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scroll {
+  max-width: 100%;
+  overflow: auto;
+}
+.source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.table td {
+  white-space: normal;
+  vertical-align: top;
+  min-width: 80px;
+}
+
+.responsive {
+  container-type: inline-size;
+}
+.cellLabel {
+  display: none;
+}
+@container (max-width: 430px) {
+  .responsive .table, .responsive .table tbody {
+    display: block;
+  }
+  .responsive .table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .responsive .table tbody tr {
+    display: grid;
+    padding: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .responsive .table tbody :is(th, td) {
+    display: grid;
+    grid-template-columns: minmax(84px, 0.85fr) minmax(0, 1.15fr);
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .responsive .table tbody th {
+    display: block;
+  }
+  .cellLabel {
+    display: block;
+    color: var(--dim);
+  }
+}

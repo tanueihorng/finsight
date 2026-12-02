@@ -30,6 +30,9 @@ Selectors are for reading results; act the way a user would.
 | Sell | A row's Sell | Quantity drops, realized P&L changes; a sale dated before shares were bought is refused with a message |
 | Undo | `↶ UNDO` after a change | The previous state returns exactly |
 | Import | `IMPORT` with CSV text | Rows added; with replace, a bad row refuses the whole import and changes nothing |
+| IBKR reconciliation | Import → Reconcile IBKR statement; choose synthetic account, confirm the balance date and upload the REVIEWFLOW fixture | With 10 local vs. 11 IBKR AAPL shares: difference −1, USD 500 and SGD 100 match. A different cutoff reports unavailable. Ledger bytes are identical |
+| Thesis filing review | Write an AAPL thesis, open Filing review, save a synthetic Q1 baseline of USD 110 with a threshold of 100, then load the synthetic 10-Q | Preview shows USD 95, change −15 and Trigger met. Save and reload to read both dated sources |
+| Decision follow-up | Expand the synthetic decision to wait. Plan a past-date check then complete its review as Insufficient evidence | Due becomes Completed. Removing the synthetic source entry still leaves its completed review readable with source unavailable |
 | Cash | `CASH` or `EDIT CASH` | Net worth and the cash floor/ceiling readings move by the amount |
 | Accounts | Account selector | Switching shows only that account; ALL merges them |
 | Alerts | `ALERT AAPL > 320` | Alert listed in `alerts` with its condition |

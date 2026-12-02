@@ -60,6 +60,17 @@ The Kestrel panel redesign and search-provider picker (`KESTRELUI-001` / `SEARCH
 
 `CONTEXT-001` / [FEAT-002](features/FEAT-002-investment-council-lenses.md): on `main` (`4e1aa3b`). Explicit question subjects drive verified instrument/quote retrieval before specialists. Chart context stays optional, references and comparisons are supported, and ambiguity/outages cannot silently substitute another company. Verified with 145 agent + secret scan, 216 app unit tests, typechecks and 4 real-backend browser tests. Broader `COUNCILQUALITY-001` stays open.
 
+## Portfolio review workflows
+
+First releases implemented on `feat/portfolio-review-workflows` under `REVIEWFLOW-001`.
+The isolated synthetic browser verifies all three entry points.
+
+| Spec | Workflow |
+|---|---|
+| [FEAT-019](features/FEAT-019-thesis-change-review.md) | Filing evidence, deterministic metric comparison and saved thesis baselines |
+| [FEAT-021](features/FEAT-021-broker-statement-reconciliation.md) | Read-only IBKR closing positions and native-currency cash comparison |
+| [FEAT-030](features/FEAT-030-decision-follow-ups.md) | Dated follow-up checks, owner-recorded outcomes and retained decision context |
+
 ## Deferred proposals
 
 | Spec | Proposal | Execution relationship | Gate |
@@ -68,8 +79,6 @@ The Kestrel panel redesign and search-provider picker (`KESTRELUI-001` / `SEARCH
 | [FEAT-028](features/FEAT-028-ibkr-flex-sync.md) | IBKR Flex Query sync: fetch trades, dividends and balances with a read-only Flex token, preview and confirm through the FEAT-008 import, match by IBKR execution ID | Reuses FEAT-008; feeds FEAT-021; covers the read-only sync part of FEAT-001. Do not copy Sure's AGPL client | Explicit selection. Synthetic XML and a fake Flex server first; real account is a separate owner action |
 | [FEAT-011](features/FEAT-011-agent-data-sources.md) | Agent data sources: insider/13F/congress/short interest, news, fundamentals cross-check, GDELT, EDGAR MCP servers (no sentiment) | None yet; feeds the paper-trading agent | Explicit user selection |
 | [FEAT-016](features/FEAT-016-evidence-bound-memory.md) | Evidence-bound Kestrel memory and session handoff | Assessment and proposal only; reconcile feature numbering across branches | Explicit user selection, agent spec reconciliation and verified design |
-| [FEAT-019](features/FEAT-019-thesis-change-review.md) | On-demand thesis change review with filing evidence and a saved baseline | Extends the thesis tracker and event radar | Explicit selection. Integrated workflow depends on the process panels |
-| [FEAT-021](features/FEAT-021-broker-statement-reconciliation.md) | Read-only IBKR statement comparison for position and cash differences | Builds on FEAT-008 | Explicit selection. Start with synthetic statements and matching cutoffs |
 | [FEAT-022](features/FEAT-022-historical-stress-replay.md) | Replay a fixed portfolio and a Sandbox draft through the same historical window | Builds on FEAT-020 and existing history retrieval | Explicit selection. Start with one USD account and frozen synthetic prices |
 | [FEAT-023](features/FEAT-023-portfolio-checkpoints.md) | Save and compare portfolio snapshots to explain changes in cash, holdings and weights | Uses account snapshots | Explicit selection. Start with one account and native currency |
 | [FEAT-024](features/FEAT-024-kestrel-image-optimization.md) | Resize and recompress chat images once at upload; vision brains get the small copy, the original is kept | From the [agent capability evaluation](architecture/agent-capability-eval.md) (criteria 13, 15). Large images likely fail on Claude brains (not reproduced) | Explicit selection. Recommended first of the agent gaps. Paid checks need approval |
