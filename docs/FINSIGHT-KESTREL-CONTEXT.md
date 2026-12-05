@@ -956,7 +956,7 @@ Files: `ui/schema.ts`, `tools/ui.ts`, `ui/qualification.ts`, `web/src/features/k
 | `AGENT_PORT`, `AGENT_HOME`, `AGENT_BRAIN`, `AGENT_NAME` | | Agent settings |
 | `AGENT_DEBUG`, `AGENT_NO_KEYCHAIN`, `AGENT_PARENT_PID` | | Debugging, skip Keychain, parent tracking |
 | `FINSIGHT_URL`, `FINSIGHT_REPO`, `RECORDS_DIR` | | Agent paths |
-| `KESTREL_UI`, `KESTREL_COUNCIL` | | Feature switches |
+| `KESTREL_UI`, `KESTREL_COUNCIL`, `KESTREL_DONE_CHECK` | | Feature switches |
 | `TAVILY_API_KEY`, `BRAVE_API_KEY` | | Search keys |
 | `MCP_CLIENT` | `mcp` | MCP client label |
 | `E2E_PORT_BASE` | 8096 | Playwright ports |

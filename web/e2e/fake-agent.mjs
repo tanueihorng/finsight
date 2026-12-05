@@ -8,7 +8,9 @@
 // Prompt words for the G (Kestrel) spec: "tools" adds a tool row, a citation
 // and a cost; "markdown" replies with markdown plus an HTML/script payload;
 // "fail" ends the turn with an error; "quickfail" fails it before the
-// POST /messages reply arrives (the race the G card fixes).
+// POST /messages reply arrives (the race the G card fixes). "donecheck"
+// ends with the FEAT-025 labels: one more research round, then Partial;
+// "donecomplete" ends Complete. Both are stored for replay.
 import http from 'node:http';
 import { uiFixture } from './ui-fixture.mjs';
 import { quantRoute } from './quant-fixture.mjs';
@@ -77,6 +79,13 @@ function runTurn(t, turnId, content, attachments, search = 'tavily') {
     if (i < chunks.length) { text += chunks[i]; emit(t, 'message.delta', { turnId, text: chunks[i++] }); setTimeout(tick, slow ? 250 : 20); return; }
     t.running = null;
     t.messages.push({ id: `m${++ids}`, role: 'assistant', turnId, blocks: [{ type: 'text', text }] });
+    const done = /\bdonecomplete\b/i.test(content) ? { label: 'complete', note: 'Done check: Complete. Every part of the question is answered from the evidence gathered.' }
+      : /\bdonecheck\b/i.test(content) ? { label: 'partial', note: 'Done check: Partial. Missing: the loan interest rate.' } : null;
+    if (done) {
+      if (done.label === 'partial') emit(t, 'answer.done', { turnId, label: 'researching', missing: [], note: 'Done check: the draft misses part of the question, so Kestrel is researching once more.' });
+      t.messages.push({ id: `m${++ids}`, role: 'assistant', turnId, blocks: [{ type: 'notice', kind: 'done_check', text: done.note }] });
+      emit(t, 'answer.done', { turnId, ...done, missing: [] });
+    }
     emit(t, 'turn.finished', { turnId, costUsd: /\btools\b/i.test(content) ? 0.0123 : 0, ms: Date.now() - started });
   };
   setTimeout(tick, 20);
