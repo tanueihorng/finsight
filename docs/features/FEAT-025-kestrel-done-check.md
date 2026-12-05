@@ -1,6 +1,29 @@
 # FEAT-025 · Kestrel done check
 
-Deferred proposal, 2026-11-15 SGT. No execution task assigned.
+Proposed 2026-11-15 SGT. Selected by the owner 2026-12-05 and implemented in
+`agent/src/chat/done-check.ts` (SPEC FR-1.16).
+
+## Implementation notes (2026-12-05)
+
+- API-brain chat turns only. CLI brains run their tools out of process, so
+  their results are not stored; Council and Warren turns keep their own checks.
+- The free code checks always run. With the model check off (the default) a
+  turn with a code fact is labelled *Couldn't verify* with the facts; a clean
+  turn gets no label, because nothing has checked it.
+- The model check and the extra round run when `doneCheck: true` is set in the
+  agent's `config.json` or `KESTREL_DONE_CHECK=1`. They stay off by default
+  until the cost sample below is measured and approved.
+- Labels: *Complete* (every part answered, no code facts), *Partial* (named
+  gaps or code facts, or an answer that itself says data is not available), *Couldn't verify* (the check failed twice, could not be
+  afforded, or was off while a code fact exists).
+- A gap leads to one extra round only if a step, 40% of the time limit and
+  some of the turn and daily spend are left, and no limit was hit. The check
+  runs again after it; the label comes from that second check.
+- The result is stored as a `done_check` notice, a `check` trace step and a
+  `turn.done_check` audit event, and streamed as `answer.done`.
+- A result entry that carries an `error` field is not data for the ticker it
+  names: a quote batch for NVDA and an unknown ticker flags the unknown one.
+- Open: the live cost sample (acceptance item 4).
 Source: owner discussion after the [agent capability evaluation](../architecture/agent-capability-eval.md).
 
 ## Problem

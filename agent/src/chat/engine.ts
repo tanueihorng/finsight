@@ -32,6 +32,8 @@ import { UI_GUIDANCE } from '../ui/schema.ts';
 import { bytePrefix, bytes, contextSize, inputBudget, selectContext } from './context.ts';
 import { basisNote } from './council-metrics.ts';
 import { checkAnswer, groundingNote } from './grounding.ts';
+import { CONTEXT_ID, DONE_CHECK_SYSTEM, USER_ID, codeFacts, decodeDoneCheck, doneNote, gapPrompt, hasFacts, labelFor, worthAnotherRound, type DoneCheck, type DoneCheckResult, type ToolResult } from './done-check.ts';
+import { assessmentProblems } from './council-contract.ts';
 const PACK_TTL_MS = 15 * 60_000;
 // Serialized request framing beyond the bytes of the prompt itself.
 const PROVIDER_OVERHEAD_TOKENS = 1024;
@@ -344,7 +346,10 @@ export class ChatEngine {
     const { turnSteps, turnSeconds, turnUsd } = this.cfg.limits;
     ctx.ui = { enabled: !!ctx.cfg.uiViews && !!brain.manifest.capabilities.ui && brain.manifest.capabilities.tools, attempts: 0, completed: new Map() };
     const tools = this.tools.schemas().filter((t) => t.name !== 'render_ui' || ctx.ui!.enabled);
-    let costUsd = 0, step = 0, final = false, warnedContext = false;
+    let costUsd = 0, step = 0, final = false, warnedContext = false, extraRound = false;
+    // One extra research round only while the step, time and spending limits all leave room for it.
+    const roomForRound = () => step < turnSteps - 1 && Date.now() - t0 < turnSeconds * 1000 * 0.6
+      && store.turnSpend(this.db, turnId) < turnUsd && store.spendSince(this.db, store.startOfToday()) < this.cfg.limits.dayUsd;
     while (true) {
       ctrl.signal.throwIfAborted(); // never pay for another call once the turn is stopped
       costUsd = store.turnSpend(this.db, turnId); // includes paid search and fetch
@@ -406,7 +411,10 @@ export class ChatEngine {
       if (res.stopReason === 'max_tokens') blocks.push({ type: 'notice', kind: 'truncated', text: 'The reply hit the output length limit.' });
       if (res.stopReason === 'refusal') blocks.push({ type: 'notice', kind: 'refusal', text: 'The model declined to answer this request.' });
       store.appendMessage(this.db, threadId, 'assistant', blocks, { brain: brain.manifest.id, turnId, providerExtra: res.providerExtra });
-      if (!calls.length || final) break;
+      if (!calls.length || final) {
+        if (await this.doneCheck(threadId, turnId, brain, ctx, usageTotal, step, effort, !extraRound && !final && roomForRound())) { extraRound = true; continue; }
+        break;
+      }
       const results: Block[] = await mapLimit(calls, 4, async (call) => {
         this.bus.emit(threadId, 'tool.started', { turnId, callId: call.id, name: call.name, argsSummary: summarizeArgs(call.args) });
         const ts = Date.now();
@@ -442,6 +450,88 @@ export class ChatEngine {
         && results.every((r) => r.type === 'tool_result' && r.ok)) break;
     }
     return { costUsd: store.turnSpend(this.db, turnId), step };
+  }
+
+  /** FEAT-025: check the draft against the question and the turn's evidence.
+   * Returns true when it granted the one extra research round (a gap notice was
+   * added for the model); otherwise it records the label, or skips the turn. */
+  private async doneCheck(threadId: string, turnId: string, brain: ApiBrain, ctx: ToolCtx, usage: Usage, step: number, effort: Effort | undefined, allowRound: boolean): Promise<boolean> {
+    const signal = ctx.signal;
+    signal.throwIfAborted();
+    const turnMsgs = store.listMessages(this.db, threadId).filter((m) => m.turnId === turnId);
+    const blocks = turnMsgs.flatMap((m) => m.blocks);
+    const results = blocks.filter((b): b is ToolResult => b.type === 'tool_result');
+    // Skipped when pointless: no tools used (greetings, plain replies) or a presentation-only render_ui answer.
+    if (!results.some((r) => r.name !== 'render_ui')) return false;
+    const question = turnMsgs.find((m) => m.role === 'user')?.blocks.find((b) => b.type === 'text');
+    const questionText = question?.type === 'text' ? question.text : '';
+    const context = blocks.filter((b) => b.type === 'notice' && b.kind === 'context_pack').map((b) => (b as { text: string }).text);
+    const limitNotices = blocks.flatMap((b) => b.type !== 'notice' ? [] : b.kind === 'limit' ? ['the turn reached its step, time or spending limit']
+      : b.kind === 'truncated' ? ['the reply hit the output length limit'] : []);
+    const facts = codeFacts({ question: questionText, results, context, limitNotices });
+    const traceBase = (step - 1) * 100 + 90;
+    if (!this.cfg.doneCheck) { // free code checks only: say what is known to be missing, never "Complete"
+      if (hasFacts(facts)) this.recordDoneCheck(threadId, turnId, { ...labelFor(facts, null, 'model check is off'), extraRound: false }, traceBase + 9);
+      return false;
+    }
+    // The draft is the answer written since the last gap notice.
+    const lastGap = turnMsgs.findLastIndex((m) => m.blocks.some((b) => b.type === 'notice' && b.kind === 'done_check_gap'));
+    const draft = turnMsgs.slice(lastGap + 1).filter((m) => m.role === 'assistant').flatMap((m) => m.blocks).map((b) => (b.type === 'text' ? b.text : '')).join('\n').trim();
+    const research = results.filter((r) => r.name !== 'render_ui').slice(-30);
+    const ids = new Set([...research.map((r) => r.callId), CONTEXT_ID, USER_ID]);
+    const payload = { question: questionText, draft: draft.slice(0, 8000), codeFacts: facts,
+      evidence: [...research.map((r) => ({ id: r.callId, tool: r.name, ok: r.ok, excerpt: r.content.slice(0, 400) })),
+        ...(context.length ? [{ id: CONTEXT_ID, tool: 'context snapshot', ok: true, excerpt: context.at(-1)!.slice(0, 400) }] : [])] };
+    const messages: Msg[] = [{ role: 'user', blocks: [{ type: 'text', text: JSON.stringify(payload) }] }];
+    const checkEffort = brain.manifest.thinking?.levels.includes('none') ? 'none' : effort;
+    let result: DoneCheckResult | null = null, reason: string | undefined;
+    for (let attempt = 0; attempt < 2 && !result; attempt++) { // one repair attempt, as for Council assessments
+      signal.throwIfAborted();
+      const reservation = this.reserveStep(brain, threadId, turnId, DONE_CHECK_SYSTEM, [], messages);
+      if (!reservation) { reason = 'not enough of the spending limit was left for the check'; break; }
+      const t = Date.now();
+      audit('model.request', { turnId, threadId, stage: 'done_check', attempt, system: DONE_CHECK_SYSTEM, messages, tools: [], effort: checkEffort, reservedUsd: reservation.usd });
+      let res: StepResult;
+      try {
+        res = await this.stepWithRetry(brain, { system: DONE_CHECK_SYSTEM, messages, tools: [], signal, effort: checkEffort,
+          maxOutputTokens: Math.min(reservation.maxOutputTokens, 2000), onText: () => {} }, threadId, turnId);
+      } catch (e) {
+        reservation.settle(e instanceof AgentError && e.code === 'PROVIDER_RATE_LIMIT' ? 0 : null);
+        if (signal.aborted) throw e;
+        reason = 'the check could not reach the model'; break;
+      }
+      const cost = res.usage.inputTokens !== null && res.usage.outputTokens !== null ? costOf(brain.manifest, res.usage, res.searches) : null;
+      reservation.settle(cost, res.usage);
+      addUsage(usage, res.usage);
+      store.addTraceStep(this.db, turnId, traceBase + attempt, { kind: 'brain', name: 'done_check', usage: res.usage, costUsd: cost ?? undefined, ms: Date.now() - t, ok: true });
+      audit('model.response', { turnId, threadId, stage: 'done_check', attempt, usage: res.usage, blocks: res.blocks, stopReason: res.stopReason });
+      try {
+        if (res.blocks.some((b) => b.type === 'tool_call')) throw new Error('the check may not call tools');
+        result = decodeDoneCheck(res.blocks.map((b) => (b.type === 'text' ? b.text : '')).join(''), ids);
+      } catch (e) {
+        reason = 'the check returned an invalid result';
+        messages.push({ role: 'assistant', blocks: res.blocks.filter((b) => b.type === 'text') }, { role: 'user', blocks: [{ type: 'text', text: `That response was rejected: ${assessmentProblems(e)}. Return only the corrected JSON object.` }] });
+      }
+    }
+    signal.throwIfAborted();
+    const check = labelFor(facts, result, reason, draft);
+    if (allowRound && worthAnotherRound(check)) {
+      store.addTraceStep(this.db, turnId, traceBase + 8, { kind: 'check', name: 'done_check', resultSummary: JSON.stringify({ ...check, extraRound: true }).slice(0, 2000), ok: false });
+      audit('turn.done_check', { turnId, threadId, ...check, extraRound: true, stage: 'gap' });
+      store.appendMessage(this.db, threadId, 'user', [{ type: 'notice', kind: 'done_check_gap', text: gapPrompt(check) }], { turnId });
+      this.bus.emit(threadId, 'answer.done', { turnId, label: 'researching', missing: check.missing, note: 'Done check: the draft misses part of the question, so Kestrel is researching once more.' });
+      return true;
+    }
+    this.recordDoneCheck(threadId, turnId, { ...check, extraRound: lastGap >= 0 }, traceBase + 9);
+    return false;
+  }
+
+  private recordDoneCheck(threadId: string, turnId: string, check: DoneCheck, traceStep: number): void {
+    const note = doneNote(check);
+    store.addTraceStep(this.db, turnId, traceStep, { kind: 'check', name: 'done_check', resultSummary: JSON.stringify(check).slice(0, 2000), ok: check.label === 'complete' });
+    audit('turn.done_check', { turnId, threadId, ...check });
+    store.appendMessage(this.db, threadId, 'assistant', [{ type: 'notice', kind: 'done_check', text: note }], { turnId });
+    this.bus.emit(threadId, 'answer.done', { turnId, label: check.label, missing: check.missing, note });
   }
 
   /** Reserve this call's worst case against the turn and daily caps; null when it can't fit. */
@@ -541,7 +631,7 @@ function toModelMsg(m: StoredMsg, resolve: (b: Extract<Block, { type: 'attachmen
     if (b.type === 'notice') {
       if (b.kind === 'page_context') blocks.push({ type: 'text', text: `[Optional FinSight panel context; the explicit question takes priority and may concern other companies: ${b.text}]` });
       else if (b.kind === 'context_pack') blocks.push({ type: 'text', text: packLabel(b, currentBook) });
-      else if (b.kind === 'limit') blocks.push({ type: 'text', text: b.text });
+      else if (b.kind === 'limit' || b.kind === 'done_check_gap') blocks.push({ type: 'text', text: b.text });
       else if (b.kind === 'error' || b.kind === 'stopped') blocks.push({ type: 'text', text: `[previous reply ${b.kind}]` });
       continue;
     }

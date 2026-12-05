@@ -130,6 +130,8 @@ function openStream() {
   on<D & Citation>('citation', (d) => updateTurn(d.turnId, (t) => addCite(t, d)));
   on<D>('budget.warning', (d) => updateTurn(d.turnId, (t) => addNotice(t, String(d.note || 'Limit reached.'), 'warn')));
   on<D>('answer.check', (d) => updateTurn(d.turnId, (t) => addNotice(t, String(d.note), 'warn')));
+  // Done check (FEAT-025): Complete and "researching once more" are neutral; Partial and Couldn't verify warn.
+  on<D>('answer.done', (d) => updateTurn(d.turnId, (t) => addNotice(t, String(d.note), d.label === 'partial' || d.label === 'unverified' ? 'warn' : '')));
   on<D>('turn.retry', (d) => { updateTurn(d.turnId, (t) => addNotice(t, retryNotice(d.code as string | undefined, d.connection as string | undefined), 'warn')); set({ status: { ...get().status, verb: 'Waiting for the model' } }); });
   on<D>('turn.finished', (d) => { updateTurn(d.turnId, (t) => finish(t, { label: t.label, costUsd: d.costUsd as number | undefined, ms: d.ms as number | undefined })); done(d.turnId); afterTurn(); });
   on<D>('turn.stopped', (d) => { updateTurn(d.turnId, (t) => finish(addNotice(t, 'Interrupted by you.', 'warn'), { label: t.label })); done(d.turnId); afterTurn(); });
@@ -190,7 +192,7 @@ function renderHistory(messages: Message[], citations: Citation[], uiViews: UiVi
         else if (b.type === 'tool_call') updateTurn(k, (t) => addTool(t, b.id, String(b.name), JSON.stringify(b.args || {})));
         else if (b.type === 'tool_result') updateTurn(k, (t) => toolDone(t, b.callId, String(b.name), !!b.ok, '', null));
         else if (b.type === 'notice' && b.kind === 'council') updateTurn(k, (t) => addCouncil(t, String(b.text)));
-        else if (b.type === 'notice' && m.role === 'assistant') updateTurn(k, (t) => addNotice(t, String(b.text), b.kind === 'error' || b.kind === 'refusal' ? 'error' : 'warn'));
+        else if (b.type === 'notice' && m.role === 'assistant') updateTurn(k, (t) => addNotice(t, String(b.text), b.kind === 'error' || b.kind === 'refusal' ? 'error' : b.kind === 'done_check' && /^Done check: Complete/.test(String(b.text)) ? '' : 'warn'));
       }
     }
     for (const v of uiViews.filter((v) => v.turnId === k)) updateTurn(k, (t) => addUi(t, v.callId, v));
