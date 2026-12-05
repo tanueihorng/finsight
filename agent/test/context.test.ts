@@ -7,7 +7,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { loadConfig } from '../src/config.ts';
 import { openDb } from '../src/store/db.ts';
 import * as store from '../src/store/db.ts';
-import { saveUpload, documentText, ensureDocumentText, attachmentBlock } from '../src/uploads.ts';
+import { saveUpload, documentText, ensureDocumentText, attachmentBlock, MODEL_IMAGE_MAX_BASE64 } from '../src/uploads.ts';
 import { attachmentTools } from '../src/tools/attachments.ts';
 import { ToolRegistry } from '../src/tools/registry.ts';
 import type { ToolCtx } from '../src/tools/registry.ts';
@@ -174,7 +174,10 @@ for (const [id, size] of [['haiku', 1024 * 1024], ['gpt-6-luna', 1024 * 1024], [
     let imageReceived = false;
     f.engine.setBrain(id, { kind: 'api', manifest: m, async step(req) {
       const images = req.messages.flatMap((x) => x.blocks).filter((b) => b.type === 'image');
-      assert.equal(images.length, 1); assert.equal(Buffer.from(images[0]!.data, 'base64').length, size); imageReceived = true;
+      // Under the provider limit the 1-pixel original goes as it is; over it, a
+      // re-encoded model copy (FEAT-024) replaces the padded original.
+      const received = Buffer.from(images[0]!.data, 'base64').length;
+      assert.equal(images.length, 1); assert.ok(size <= MODEL_IMAGE_MAX_BASE64 * 3 / 4 ? received === size : received < 1000, `received ${received} bytes`); imageReceived = true;
       return { blocks: [{ type: 'text', text: 'Image received' }], usage: { inputTokens: 1, outputTokens: 1 }, stopReason: 'end' };
     } });
     const turn = f.engine.send({ threadId: f.thread.id, content: 'Read this image', brain: id, attachmentIds: [upload.id] });

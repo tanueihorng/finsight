@@ -1,6 +1,8 @@
 # FEAT-024 · Kestrel image optimization
 
-Deferred proposal, 2026-11-15 SGT. No execution task assigned.
+Proposed 2026-11-15 SGT. Selected and implemented 2026-12-05 SGT (in review).
+The paid check per vision brain (last acceptance item) has not been run; it needs
+the owner's approval.
 Source: [agent capability evaluation](../architecture/agent-capability-eval.md),
 criteria 13 and 15.
 
@@ -45,3 +47,20 @@ The user's original stays on disk, unchanged.
 ## Not in scope
 
 Cropping, OCR, or image editing; changing what the user sees in the chat.
+
+## Implementation notes (2026-12-05)
+
+- `agent/src/uploads.ts` uses `sharp` (prebuilt libvips, no install script) to
+  make the copy. Long edge 1,568 px, Claude's standard-tier size; the limit is
+  5 MB of base64 (`MODEL_IMAGE_MAX_BASE64`), Anthropic's per-image limit on
+  Bedrock and Google Cloud and the smallest of the configured providers.
+- The copy is `.model.jpg` or `.model.png` beside the original (a leading dot,
+  which upload names can't have). An image that already fits, upright and
+  within the limit, is sent as it is, so small screenshots are never
+  recompressed. EXIF orientation is applied; animated images send frame one.
+- An image that can't be decoded, or whose copy would still exceed the limit,
+  is refused at upload (`BAD_IMAGE` 415, `TOO_LARGE` 413).
+- Encoded copies are kept in a 64 MB in-process cache keyed by file, size and
+  modification time, so each turn step reuses the same string.
+- The Claude Code brain still reads the original from its working folder; it
+  resizes images itself.
