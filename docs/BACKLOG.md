@@ -27,6 +27,8 @@ The Kestrel panel redesign and search-provider picker (`KESTRELUI-001` / `SEARCH
 
 | Feature | Execution | Merged |
 |---|---|---|
+| [FEAT-031](features/FEAT-031-warren-mode.md) Warren Mode: `/warren TICKER` owner's review with a skeptical pass, intrinsic-value range and margin-of-safety check; dashboard process panels keep their place in older saved layouts and get their styling | `WARREN-001`, `WARRENVALUE-001` | PR #24 (`bceded8`), 2026-12-02 |
+| Portfolio review workflows, first releases: [FEAT-019](features/FEAT-019-thesis-change-review.md) thesis filing review against a saved baseline, [FEAT-021](features/FEAT-021-broker-statement-reconciliation.md) read-only IBKR closing-position and cash reconciliation, [FEAT-030](features/FEAT-030-decision-follow-ups.md) dated decision follow-ups | `REVIEWFLOW-001` | PR #23 (`2a69a27`), 2026-12-02 |
 | [FEAT-029](features/FEAT-029-answer-number-check.md) Kestrel answer number check and verification loops (ledger property tests, `verify:diff`, `/verify` skill, REVIEW.md, faster CI) | `VERIFY-001` | PR #16 (`ac734f6`), 2026-11-30 |
 | Reporting integrity: FX gaps, malformed holdings, ticker merging, real dates, radar breaches; thesis weights while an FX rate is missing | `AUDITFIX-003` | PR #13 (`8d2d286`) and PR #18 (`6f7e464`), 2026-11-30 |
 | Ledger and import integrity | `AUDITFIX-002` | PR #12 (`9c6ae91`), 2026-11-18 |
@@ -50,6 +52,7 @@ The Kestrel panel redesign and search-provider picker (`KESTRELUI-001` / `SEARCH
 | [FEAT-018](features/FEAT-018-etf-look-through.md) ETF look-through, later slices | `LOOKTHROUGH-001` | Live issuer data and the Kestrel tool |
 | [FEAT-014](features/FEAT-014-quant-engine.md) Quant Engine, later milestones | `QUANT-001` | Not selected; correctness of the existing tools comes first |
 | [FEAT-015](features/FEAT-015-process-tools.md) Process tools | `PROCESSTOOLS-001` | Kestrel integration deferred |
+| [FEAT-031](features/FEAT-031-warren-mode.md) Warren Mode, later slices | `WARREN-001` | A FinSight detail entry point. Live filings, quotes and model judgment are not yet validated end to end; verification so far used synthetic data |
 | `CHATCHART-001`, `UIUPGRADE-001` | — | Live-provider chart qualification and broader model qualification |
 
 ## Council delivered — 2026-10-29
@@ -59,24 +62,6 @@ The Kestrel panel redesign and search-provider picker (`KESTRELUI-001` / `SEARCH
 ## Context routing enhancement — 2026-10-29
 
 `CONTEXT-001` / [FEAT-002](features/FEAT-002-investment-council-lenses.md): on `main` (`4e1aa3b`). Explicit question subjects drive verified instrument/quote retrieval before specialists. Chart context stays optional, references and comparisons are supported, and ambiguity/outages cannot silently substitute another company. Verified with 145 agent + secret scan, 216 app unit tests, typechecks and 4 real-backend browser tests. Broader `COUNCILQUALITY-001` stays open.
-
-## Portfolio review workflows
-
-First releases implemented on `feat/portfolio-review-workflows` under `REVIEWFLOW-001`.
-The isolated synthetic browser verifies all three entry points.
-
-| Spec | Workflow |
-|---|---|
-| [FEAT-019](features/FEAT-019-thesis-change-review.md) | Filing evidence, deterministic metric comparison and saved thesis baselines |
-| [FEAT-021](features/FEAT-021-broker-statement-reconciliation.md) | Read-only IBKR closing positions and native-currency cash comparison |
-| [FEAT-030](features/FEAT-030-decision-follow-ups.md) | Dated follow-up checks, owner-recorded outcomes and retained decision context |
-
-## Warren Mode
-
-[FEAT-031](features/FEAT-031-warren-mode.md) / `WARREN-001` and `WARRENVALUE-001` are
-implemented on `feat/warren-mode`. Use `/warren TICKER` for a captured owner’s review,
-a skeptical pass, an intrinsic-value range and a margin-of-safety check when the
-evidence supports it. A FinSight detail entry point remains a future slice.
 
 ## Deferred proposals
 

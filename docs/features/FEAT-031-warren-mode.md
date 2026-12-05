@@ -1,6 +1,6 @@
 # FEAT-031 · Warren Mode
 
-Selected 2026-12-02 SGT. Execution tasks `WARREN-001` and `WARRENVALUE-001`. The workflow and valuation enhancement are implemented on the local `feat/warren-mode` branch.
+Selected 2026-12-02 SGT. Execution tasks `WARREN-001` and `WARRENVALUE-001`. The workflow and valuation enhancement merged into `main` in PR #24 (`bceded8`) on 2026-12-02.
 
 ## User outcome
 
