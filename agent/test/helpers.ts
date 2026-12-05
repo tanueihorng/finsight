@@ -130,6 +130,7 @@ export async function fakeFinsight(options: { scopedAccounts?: boolean; naturalH
       case '/api/quote-details': return j(200, { details: Object.fromEntries((u.searchParams.get('symbols') || '').split(',').map((symbol) => [symbol.toUpperCase(), { earningsStart: Date.UTC(2026, 10, 3, 21), earningsEnd: null, earningsEstimated: false }])) });
       case '/api/quote': return j(200, { quotes: (u.searchParams.get('symbols') || '').split(',').map((symbol) => {
         if (symbol.endsWith('=X')) return { symbol, name: symbol, type: 'CURRENCY', price: fx[symbol], currency: 'USD' };
+        if (symbol.startsWith('QZ')) return { symbol, error: 'No quote data' }; // an unknown ticker, as FinSight reports it
         const p = PORTFOLIO.positions.find((p) => p.symbol === symbol);
         return { symbol, name: p?.name || symbol, type: symbol === 'VOO' ? 'ETF' : 'EQUITY', price: p?.last ?? 10, currency: p?.currency || 'USD', change: 1, changePct: 1 };
       }) });

@@ -514,7 +514,7 @@ export class ChatEngine {
       }
     }
     signal.throwIfAborted();
-    const check = labelFor(facts, result, reason);
+    const check = labelFor(facts, result, reason, draft);
     if (allowRound && worthAnotherRound(check)) {
       store.addTraceStep(this.db, turnId, traceBase + 8, { kind: 'check', name: 'done_check', resultSummary: JSON.stringify({ ...check, extraRound: true }).slice(0, 2000), ok: false });
       audit('turn.done_check', { turnId, threadId, ...check, extraRound: true, stage: 'gap' });

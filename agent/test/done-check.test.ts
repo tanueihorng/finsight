@@ -14,7 +14,7 @@ import { mockBrain } from '../src/brains/mock.ts';
 import type { Script } from '../src/brains/mock.ts';
 import type { StepRequest } from '../src/brains/types.ts';
 import { BrainManifest } from '../src/brains/types.ts';
-import { codeFacts, decodeDoneCheck, doneNote, labelFor, namedTickers } from '../src/chat/done-check.ts';
+import { admitsGap, codeFacts, dataText, decodeDoneCheck, doneNote, labelFor, namedTickers } from '../src/chat/done-check.ts';
 import type { Block } from '../src/types.ts';
 
 let fake: Fake;
@@ -86,6 +86,23 @@ test('a ticker no tool returned data for makes the answer Partial; no extra roun
   assert.equal(s.calls.research, 2); assert.equal(s.calls.check, 1);
   assert.equal(r.final?.label, 'partial');
   assert.deepEqual(r.final?.missing, ['no tool returned data for ZZQX']);
+});
+
+test('a quote batch where one ticker has only an error entry flags that ticker (live finding on PR #28)', async () => {
+  const s = setup((_req, n) => n === 0 ? [{ type: 'tool_call', id: 'c1', name: 'get_quote', args: { symbols: ['NVDA', 'QZXV'] } }] : [{ type: 'text', text: 'NVDA is up; QZXV has no quote.' }],
+    () => verdict(answered('NVDA price', 'c1'), answered('QZXV price', 'c1')), { limits: { turnSteps: 2 } });
+  const r = await ask(s, 'What are NVDA and QZXV trading at?');
+  assert.equal(r.final?.label, 'partial');
+  assert.ok(r.final?.missing.includes('no tool returned data for QZXV'), JSON.stringify(r.final));
+  assert.ok(!r.final?.missing.some((m) => m.includes('NVDA')));
+});
+
+test('an answer that says data is not available is Partial, not Complete', async () => {
+  const s = setup((_req, n) => n === 0 ? [{ type: 'tool_call', id: 'c1', name: 'get_cash', args: {} }] : [{ type: 'text', text: 'You have S$4,350 cash. Your loan rate is not available in FinSight.' }],
+    () => verdict(answered('cash', 'c1'), answered('loan rate', 'user')));
+  const r = await ask(s, 'How much cash do I have, and what is my loan rate?');
+  assert.equal(r.final?.label, 'partial');
+  assert.deepEqual(r.final?.missing, ['the answer says some of the data is not available']);
 });
 
 test('a two-part question with one part unanswered gets one extra round, then names the gap', async () => {
@@ -165,4 +182,7 @@ test('code facts: a retried tool is not a failure; a symbol in the context snaps
   assert.equal(labelFor({ missingTickers: [], failedTools: [], limits: [] }, { parts: [answered('q', 'b')] }).label, 'complete');
   assert.throws(() => decodeDoneCheck('{"parts":[]}', new Set()), /too_small|>=1/);
   assert.equal(doneNote({ label: 'unverified', missing: [], reason: undefined }), "Done check: Couldn't verify.");
+  assert.equal(dataText('{"quotes":[{"symbol":"NVDA","price":1},{"symbol":"QZXV","error":"No quote"}],"error":null}'), '{"quotes":[{"symbol":"NVDA","price":1}],"error":null}');
+  assert.deepEqual(codeFacts({ question: 'NVDA or QZXV?', limitNotices: [], context: [], results: [r('a', 'get_quote', true, '{"quotes":[{"symbol":"NVDA","price":1},{"symbol":"QZXV","error":"No quote"}]}')] }).missingTickers, ['QZXV']);
+  assert.ok(admitsGap("I couldn't find a dividend history.") && admitsGap('No data for QZXV.') && !admitsGap('Cash is S$4,350.'));
 });
